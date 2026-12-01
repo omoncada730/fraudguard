@@ -1,0 +1,15 @@
+Prueba funcional de extremo a extremo sobre instalación limpia — 2026-12-01 12:35
+1. Modelo activo: hb2-d1-xgb-hibrido-recall85-v1
+2. Transacción individual (fraude real de ago-2018): probabilidad 0.9998 (umbral 0.5347), clase fraudulenta, prioridad crítica, alerta generada; explicación SHAP:
+      {'feature': 'Amount', 'value': 262.85, 'shap': 5.84835, 'direction': 'aumenta riesgo'}
+      {'feature': 'log_amount', 'value': 5.5754, 'shap': 2.64799, 'direction': 'aumenta riesgo'}
+      {'feature': 'CUSTOMER_AVG_AMOUNT_7DAY', 'value': 73.3078, 'shap': 1.00838, 'direction': 'aumenta riesgo'}
+      {'feature': 'CUSTOMER_AVG_AMOUNT_30DAY', 'value': 50.5696, 'shap': 0.59304, 'direction': 'aumenta riesgo'}
+      {'feature': 'CUSTOMER_AVG_AMOUNT_1DAY', 'value': 111.3943, 'shap': 0.39577, 'direction': 'aumenta riesgo'}
+3. Lote de 1.000 transacciones (30 fraudes): 1000 puntuadas, 26 alertas, deriva=estable
+   Métricas del lote: {'precision': 0.923, 'recall': 0.8, 'auc_pr': 0.89, 'mcc': 0.855, 'n_fraud': 30}
+4. Cola de alertas: 41 pendientes; prioridades ordenadas de mayor a menor: True
+5. Resolución de la alerta #15: estado fraude_confirmado, etiqueta registrada 1
+6. Indicadores: 1603 transacciones puntuadas, P95 de latencia registrada 81.018 ms
+7. Bitácora de auditoría: cadena válida=True, entradas verificadas=609
+8. Acceso sin token: 401 (esperado 401)

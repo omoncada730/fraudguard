@@ -1,0 +1,30 @@
+EjecuciÃ³n de las pruebas automatizadas â€” 2026-12-01 12:35
+InstalaciÃ³n limpia clonada desde https://github.com/omoncada730/fraudguard Â· comando: python -m pytest -v
+Python 3.13.9 · Windows 11 · scikit-learn 1.9.1 · XGBoost 3.4.1 · SHAP 0.54.1 · FastAPI 0.162.2
+
+tests/test_api.py::test_auth_required PASSED
+tests/test_api.py::test_full_flow PASSED
+tests/test_api.py::test_batch_is_saved_in_chunks PASSED
+tests/test_api.py::test_audit_log_is_immutable PASSED
+tests/test_core.py::test_schema_rejects_missing_target PASSED
+tests/test_core.py::test_resampling_only_touches_train[none] PASSED
+tests/test_core.py::test_resampling_only_touches_train[smote] PASSED
+tests/test_core.py::test_resampling_only_touches_train[undersample] PASSED
+tests/test_core.py::test_resampling_only_touches_train[smote_under] PASSED
+tests/test_core.py::test_resampling_only_touches_train[smote_tomek] PASSED
+tests/test_core.py::test_reproducible_with_seed PASSED
+tests/test_core.py::test_metrics_match_sklearn PASSED
+tests/test_core.py::test_every_catalog_model_trains_and_explains[logistic_regression] PASSED
+tests/test_core.py::test_every_catalog_model_trains_and_explains[decision_tree] PASSED
+tests/test_core.py::test_every_catalog_model_trains_and_explains[random_forest] PASSED
+tests/test_core.py::test_every_catalog_model_trains_and_explains[xgboost] PASSED
+tests/test_core.py::test_every_catalog_model_trains_and_explains[isolation_forest] PASSED
+tests/test_core.py::test_every_catalog_model_trains_and_explains[mlp] PASSED
+tests/test_core.py::test_coerce_params_validates PASSED
+tests/test_core.py::test_drift_detects_shift PASSED
+tests/test_precheck.py::test_detects_target PASSED
+tests/test_precheck.py::test_flags_leak_ids_time_and_constants PASSED
+tests/test_precheck.py::test_clean_dataset_recommends_models PASSED
+tests/test_precheck.py::test_no_signal_is_reported PASSED
+tests/test_precheck.py::test_api_analyze_and_create_clean_dataset PASSED
+============================= 25 passed in 17.80s =============================

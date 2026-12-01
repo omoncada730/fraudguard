@@ -162,6 +162,9 @@ calcular comportamiento por entidad siguen `scripts/prepare_handbook.py` y `scri
 
 ## Modelo en producción
 
+El artefacto y su ficha están en [`models/`](models/README.md). En una instalación nueva se deja activo con
+`python scripts/import_model.py models/hb2-d1-xgb-hibrido-recall85-v1.json` (verifica el SHA-256 antes de cargarlo).
+
 `hb2-d1-xgb-hibrido-recall85-v1` (XGBoost + remuestreo híbrido, dataset Handbook con riesgo del terminal a **1 día**
 de retraso de etiqueta, umbral elegido en validación para recall ≥ 0,85). Promovido el 9-11-2026 **cumpliendo RNF-02**
 (recall 0,863 y AUC-PR 0,901 en prueba; bitácora #738), sin excepción. Reemplazó a `hb2-xgb-hibrido-v1` (retraso de
@@ -309,8 +312,10 @@ memoria máxima en la API.
 ## Pruebas
 ```powershell
 .\.venv\Scripts\python -m pytest            # 25 pruebas: core, API de extremo a extremo y análisis previo
-.\.venv\Scripts\python scripts\latency_test.py --n 300 --concurrency 4
+.\.venv\Scripts\python scripts\latency_test.py --csv data\samples\handbook_muestra_1000.csv --n 300 --concurrency 4
 ```
+Los registros de la última verificación (pruebas automatizadas, latencia y flujo de extremo a extremo sobre una
+instalación limpia, 1-12-2026) están en [`docs/evidencias/`](docs/evidencias/README.md).
 
 ## Notas y límites del prototipo
 - TLS (RNF-04): en despliegue, publicar detrás de un proxy HTTPS (IIS/nginx/Caddy) o `uvicorn --ssl-keyfile/--ssl-certfile`.
@@ -326,5 +331,7 @@ memoria máxima en la API.
 - Con más de un millón de puntuaciones el tablero tarda varios segundos en cargar: los indicadores se calculan en
   cada visita sobre toda la tabla (conviene precalcularlos o usar índices adicionales).
 - Los lotes se procesan en una sola solicitud; SHAP se calcula para las 500 alertas de mayor prioridad (`FG_MAX_BATCH_EXPLANATIONS`).
-- `data/samples/*.csv` es sintético (sólo para demostración); los modelos `logreg-base`, `xgb-smote` e `iforest` y la
+- `data/samples/sample_creditcard.csv`, `batch_normal.csv` y `batch_drift.csv` son sintéticos (sólo para demostración);
+  `handbook_muestra_1000.csv` (1.000 transacciones de agosto de 2018, 30 fraudes) y `transaccion_prueba_fraude.*` provienen del
+  lote Handbook y sirven para probar el modelo en producción; los modelos `logreg-base`, `xgb-smote` e `iforest` y la
   primera versión `hb-…` no son representativos. Las métricas válidas son las de los modelos `hb2-…` y `real-…`.

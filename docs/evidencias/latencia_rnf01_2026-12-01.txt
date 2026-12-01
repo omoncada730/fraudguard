@@ -1,0 +1,13 @@
+Prueba de latencia de la API en línea (RNF-01) — 2026-12-01 12:34
+Instalación limpia clonada desde GitHub, modelo hb2-d1-xgb-hibrido-recall85-v1 importado con scripts/import_model.py
+Datos: data/samples/handbook_muestra_1000.csv (300 solicitudes, extremo a extremo con registro en BD y SHAP)
+
+== Secuencial (concurrencia 1)
+Solicitudes: 300 · concurrencia 1 · throughput 19.1 tx/s
+Latencia extremo a extremo (ms): media 52.4 · P50 52.1 · P95 57.2 · P99 61.6
+RNF-01 (P95 <= 300 ms): CUMPLE
+
+== Concurrente (concurrencia 4)
+Solicitudes: 300 · concurrencia 4 · throughput 21.4 tx/s
+Latencia extremo a extremo (ms): media 186.2 · P50 185.5 · P95 262.6 · P99 332.1
+RNF-01 (P95 <= 300 ms): CUMPLE
