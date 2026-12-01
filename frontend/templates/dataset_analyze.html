@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Analizar dataset{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('datasets') }}">Datasets</a> / Analizar antes de cargar</nav>
+<h1 class="h3 mb-1">Analizar un dataset antes de entrenar</h1>
+<p class="text-body-secondary mb-4">Revisa el archivo sin cargarlo todavía: detecta la columna objetivo, fugas de etiqueta, identificadores,
+  contadores de tiempo y problemas de calidad, hace una prueba rápida de modelos y <b>sugiere con qué modelos entrenar</b>.</p>
+<div class="row g-4">
+  <div class="col-lg-5"><div class="card p-4">
+    <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerHTML='<span class=\'spinner-border spinner-border-sm\'></span> Analizando… (puede tardar hasta un minuto)'">
+      <div class="mb-3"><label class="form-label">Archivo CSV</label><input class="form-control" type="file" name="file" accept=".csv" required></div>
+      <div class="mb-3"><label class="form-label">Columna objetivo <span class="text-body-secondary small">(opcional: si la deja vacía se detecta)</span></label>
+        <input class="form-control" name="target_column" placeholder="p. ej. Class, IS_FRAUD"></div>
+      <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="benchmark" id="bm" checked>
+        <label class="form-check-label" for="bm">Prueba rápida de modelos (recomendado; usa una muestra de hasta 200.000 filas)</label></div>
+      <button class="btn btn-primary w-100"><i class="bi bi-clipboard2-pulse"></i> Analizar</button>
+    </form>
+  </div></div>
+  <div class="col-lg-7"><div class="card p-4">
+    <h2 class="h6">Qué revisa</h2>
+    <ul class="small mb-0">
+      <li><b>Columna objetivo</b>: candidatas binarias (0/1, true/false) y prevalencia.</li>
+      <li><b>Fugas de etiqueta</b>: columnas que predicen la respuesta casi perfectamente por sí solas (p. ej., un identificador de alerta que sólo existe en los fraudes).</li>
+      <li><b>Identificadores</b> numéricos que el sistema usaría como variable.</li>
+      <li><b>Contadores de tiempo</b> que harían que el modelo aprenda la fecha.</li>
+      <li><b>Calidad</b>: constantes, texto, nulos, duplicados y valores extremos.</li>
+      <li><b>Prueba rápida</b>: regresión logística y XGBoost, importancia de variables y variable dominante.</li>
+      <li><b>Recomendación</b>: qué modelos entrenar, con qué parámetros, y qué preparar antes.</li>
+    </ul>
+  </div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+# Entorno y cachés
+.venv/
+__pycache__/
+*.pyc
+.env
+
+# Datos locales, secretos y artefactos generados (no se versionan)
+data/*
+!data/samples/
+artifacts/
+*.log
+transactions.csv
+accounts.csv
+transactions/
+Datasets_para_carga/
+
+# Material de apoyo que se conserva solo en local
+docs/presentacion/
+docs/manual_usuario.py
+docs/manual_tecnico.py
+docs/guia_evaluar_transaccion.py
+docs/pdfkit.py

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge with context %}
+{% block title %}Deriva #{{ d.id }}{% endblock %}
+{% block content %}
+{% set r = d.report %}
+<nav class="small mb-2"><a href="{{ url_for('drift') }}">Deriva</a> / #{{ d.id }}</nav>
+<div class="d-flex flex-wrap gap-3 align-items-center mb-3"><h1 class="h3 mb-0">Reporte de deriva · lote #{{ d.batch_id }}</h1>{{ status_badge(d.status) }}</div>
+<div class="alert alert-{{ {'estable':'success','advertencia':'warning','critico':'danger'}[d.status] }}">{{ r.recommendation }}</div>
+<div class="row g-3 mb-4">
+  {% for label, value in [('Transacciones', r.n_rows|num), ('PSI de predicciones', r.prediction_psi|num(3)), ('Variables deriva alta', r.n_features_high|num),
+                          ('Variables deriva moderada', r.n_features_moderate|num), ('Transacciones de alto riesgo', r.high_risk_rows|num)] %}
+  <div class="col-6 col-md"><div class="card kpi p-3 h-100"><div class="label">{{ label }}</div><div class="value">{{ value }}</div></div></div>
+  {% endfor %}
+</div>
+{% if r.performance %}
+<div class="card p-3 mb-4"><h2 class="h5">Efectividad con etiquetas del lote</h2>
+  <p class="mb-0">Recall {{ r.performance.recall|num(3) }} · precisión {{ r.performance.precision|num(3) }} · F1 {{ r.performance.f1|num(3) }} · AUC-PR {{ r.performance.auc_pr|num(3) }} · MCC {{ r.performance.mcc|num(3) }}
+  {% if r.performance.recall_drop is defined %}<br>Caída de recall respecto de la prueba: <strong>{{ r.performance.recall_drop|num(3) }}</strong> {% if r.degraded %}<span class="badge text-bg-danger"><i class="bi bi-exclamation-octagon"></i> Pérdida de efectividad</span>{% endif %}{% endif %}</p></div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h2 class="h5">PSI por variable (top 10)</h2>
+    <p class="small text-body-secondary">Umbrales: &lt; 0,10 estable · 0,10–0,25 moderado · ≥ 0,25 alto.</p>
+    <div class="chart-box"><canvas id="psi" aria-label="PSI por variable"></canvas></div>
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100">
+    <h2 class="h5">Patrón de transacciones de mayor riesgo</h2>
+    <p class="small text-body-secondary">PSI de las transacciones sobre el umbral frente a los fraudes del entrenamiento: valores altos sugieren un patrón de fraude nuevo.</p>
+    {% if r.high_risk_psi_top %}
+    <table class="table table-sm small mb-0"><thead><tr><th>Variable</th><th class="text-end">PSI</th></tr></thead>
+      <tbody>{% for h in r.high_risk_psi_top %}<tr><td><code>{{ h.feature }}</code></td><td class="text-end">{{ h.psi|num(3) }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="text-body-secondary small mb-0">Menos de 10 transacciones de alto riesgo en el lote.</p>{% endif %}
+  </div></div>
+  <div class="col-12"><div class="card p-3">
+    <h2 class="h6">Detalle por variable</h2>
+    <div class="table-responsive"><table class="table table-sm small mb-0">
+      <thead><tr><th>Variable</th><th class="text-end">PSI</th><th>Nivel</th><th class="text-end">KS</th><th class="text-end">p-valor KS</th></tr></thead>
+      <tbody>{% for f in r.top_features %}<tr><td><code>{{ f.feature }}</code></td><td class="text-end">{{ f.psi|num(3) }}</td><td>{{ f.level }}</td><td class="text-end">{{ f.ks_stat|num(3) }}</td><td class="text-end">{{ '%.2e'|format(f.ks_pvalue) if f.ks_pvalue is not none else '—' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% set r = d.report %}
+<script>
+const tf = {{ r.top_features|tojson }};
+const lvl = {alto: "#e34948", moderado: "#eda100", estable: css("--fg-series-legit")};
+barChart("psi", tf.map(f => f.feature), [{label: "PSI", data: tf.map(f => f.psi), backgroundColor: tf.map(f => lvl[f.level]), barThickness: 14}],
+  {indexAxis: "y", plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => `PSI ${c.raw.toFixed(3)} · ${tf[c.dataIndex].level}`}}}});
+</script>
+{% endblock %}

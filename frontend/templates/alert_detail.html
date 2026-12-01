@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, level_badge with context %}
+{% block title %}Alerta #{{ a.id }}{% endblock %}
+{% block content %}
+<nav class="small mb-2"><a href="{{ url_for('alerts') }}">Alertas</a> / #{{ a.id }}</nav>
+<div class="d-flex flex-wrap gap-3 align-items-center mb-4">
+  <h1 class="h3 mb-0">Alerta #{{ a.id }}</h1>{{ level_badge(a.level) }}{{ status_badge(a.status) }}
+</div>
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card p-4 mb-4">
+      <div class="d-flex flex-wrap gap-4 mb-3">
+        <div><div class="small text-body-secondary">Probabilidad de fraude</div><div class="display-6 fw-semibold">{{ a.probability|pct(2) }}</div></div>
+        <div><div class="small text-body-secondary">Monto</div><div class="fs-3">{{ a.amount|num(2) }}</div></div>
+        <div class="small text-body-secondary align-self-end">Umbral {{ a.threshold|num(4) }} · modelo {{ a.model_version }} · transacción #{{ a.transaction_id }}{% if a.external_id %} ({{ a.external_id }}){% endif %} · lote #{{ a.batch_id }}</div>
+      </div>
+      <h2 class="h5">¿Por qué se generó esta alerta?</h2>
+      {% if a.explanation %}
+      <p class="small text-body-secondary mb-2"><span class="legend-swatch" style="background:var(--fg-risk-up)"></span>aumenta el riesgo · <span class="legend-swatch" style="background:var(--fg-risk-down)"></span>reduce el riesgo. La explicación muestra qué variables empujaron la puntuación; no prueba causalidad.</p>
+      <div class="chart-box sm"><canvas id="shap" aria-label="Contribuciones SHAP de la alerta"></canvas></div>
+      <table class="table table-sm small mt-3 mb-0">
+        <thead><tr><th>Variable</th><th class="text-end">Valor</th><th class="text-end">Contribución SHAP</th><th>Efecto</th></tr></thead>
+        <tbody>{% for e in a.explanation %}<tr><td><code>{{ e.feature }}</code></td><td class="text-end">{{ e.value }}</td><td class="text-end">{{ e.shap }}</td><td>{{ e.direction }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% else %}<p class="text-body-secondary">Explicación no calculada (lote grande: sólo se explican las alertas de mayor prioridad).</p>{% endif %}
+    </div>
+    <div class="card p-3"><h2 class="h6">Datos de la transacción</h2><pre class="json bg-body-tertiary p-2 rounded mb-0">{{ a.transaction|tojson_pretty }}</pre></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card p-4">
+      <h2 class="h5">Resolución</h2>
+      {% if a.resolved_at %}<p class="small">Resuelta el {{ a.resolved_at|dt }}.{% if a.notes %}<br>Observación: <em>{{ a.notes }}</em>{% endif %}</p>{% endif %}
+      {% if me.role in ('admin','jefe_riesgo','analista') %}
+      <form method="post">
+        <div class="mb-3">
+          {% for k, icon, c in [('fraude_confirmado','exclamation-octagon','danger'), ('falso_positivo','check-circle','success'), ('en_revision','search','info')] %}
+          <input type="radio" class="btn-check" name="status" id="s_{{ k }}" value="{{ k }}" {{ 'checked' if a.status==k or (loop.first and a.status=='pendiente') }}>
+          <label class="btn btn-outline-{{ c }} w-100 mb-2 text-start" for="s_{{ k }}"><i class="bi bi-{{ icon }}"></i> {{ STATUS[k] }}</label>
+          {% endfor %}
+        </div>
+        <textarea class="form-control mb-3" name="notes" rows="3" placeholder="Observaciones (contacto con cliente, evidencia, etc.)">{{ a.notes or '' }}</textarea>
+        <div class="d-grid gap-2">
+          <button class="btn btn-primary" name="next" value="">Guardar resolución</button>
+          <button class="btn btn-outline-primary" name="next" value="1">Guardar y abrir la siguiente pendiente</button>
+        </div>
+        <p class="form-text mb-0">La resolución queda en la bitácora inmutable y se usa como etiqueta para reentrenar.</p>
+      </form>
+      {% else %}<p class="text-body-secondary small mb-0">Su rol no permite resolver alertas.</p>{% endif %}
+    </div>
+    {% if a.true_label is not none %}<div class="card p-3 mt-3 small">Etiqueta registrada: <strong>{{ 'fraude' if a.true_label == 1 else 'legítima' }}</strong></div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}{% if a.explanation %}<script>shapChart("shap", {{ a.explanation|tojson }});</script>{% endif %}{% endblock %}

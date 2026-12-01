@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block title %}Análisis · {{ r.filename }}{% endblock %}
+{% block content %}
+{% set sev = {'crítico': ('danger','x-octagon'), 'advertencia': ('warning','exclamation-triangle'), 'sugerencia': ('info','lightbulb'), 'info': ('secondary','info-circle')} %}
+{% set vc = {'apto': 'success', 'apto con advertencias': 'warning', 'no apto': 'danger'} %}
+<nav class="small mb-2"><a href="{{ url_for('datasets') }}">Datasets</a> / Análisis previo</nav>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+  <div><h1 class="h3 mb-1">Análisis de «{{ r.filename }}»</h1>
+    <span class="text-body-secondary small">{{ r.rows|num }} filas · {{ r.columns }} columnas · {{ r.memory_mb|num(1) }} MB en memoria · análisis en {{ r.seconds|num(1) }} s</span></div>
+  {% if mode == 'dataset' %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('dataset_detail', dataset_id=r.dataset_id) }}">Volver al dataset</a>{% endif %}
+</div>
+
+<div class="alert alert-{{ vc.get(r.verdict, 'secondary') }}">
+  <strong><i class="bi bi-{{ 'check-circle' if r.verdict == 'apto' else ('exclamation-triangle' if r.verdict == 'apto con advertencias' else 'x-octagon') }}"></i>
+  {{ r.verdict|capitalize }}.</strong> {{ r.verdict_reason }}
+</div>
+
+{% if r.target %}
+{% set rec = r.recommendations %}
+<form method="post" action="{{ url_for('dataset_analysis_apply') }}">
+  {% if mode == 'upload' %}<input type="hidden" name="token" value="{{ r.token }}">{% else %}<input type="hidden" name="dataset_id" value="{{ r.dataset_id }}">{% endif %}
+
+  <!-- Recomendación de modelos -->
+  <div class="card p-4 mb-4 border-primary">
+    <h2 class="h5"><i class="bi bi-stars"></i> ¿Con qué modelo entrenar?</h2>
+    <p class="mb-3">{{ rec.advice }}</p>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-2">
+      <thead><tr><th></th><th>Rol</th><th>Definición</th><th>Algoritmo</th><th>Remuestreo</th><th>Umbral</th><th>Parámetros</th><th>Por qué</th></tr></thead>
+      <tbody>{% for m in rec.models %}
+        <tr class="{{ 'table-primary' if loop.first and rec.train_now }}">
+          <td><input class="form-check-input" type="checkbox" name="models" value="{{ loop.index0 }}" {{ 'checked' if rec.train_now and (loop.first or m.role == 'Comparación') }}>
+              <input type="hidden" name="rec_{{ loop.index0 }}" value='{{ m|tojson }}'></td>
+          <td>{% if m.role == 'Candidato a producción' %}<span class="badge text-bg-primary">{{ m.role }}</span>{% else %}<span class="small">{{ m.role }}</span>{% endif %}</td>
+          <td><code>{{ prefix }}-{{ m.name }}</code></td>
+          <td>{{ ALGO.get(m.algorithm, m.algorithm) }}</td>
+          <td class="small">{{ RS.get(m.resampling, m.resampling) }}</td>
+          <td class="small">{{ 'Recall ≥ 0,85' if m.threshold_strategy == 'recall' else 'Máx. F1' }}</td>
+          <td class="small">{% for k, v in m.params.items() %}<code>{{ k }}={{ v }}</code> {% endfor %}</td>
+          <td class="small">{{ m.reason }}</td>
+        </tr>{% endfor %}</tbody>
+    </table></div>
+    {% if rec.not_recommended %}<p class="small text-body-secondary mb-2"><b>No recomendados:</b>
+      {% for n in rec.not_recommended %}{{ ALGO.get(n.algorithm, n.algorithm) }} ({{ n.reason }}){{ '; ' if not loop.last }}{% endfor %}</p>{% endif %}
+    {% if rec.preparation %}<div class="small"><b>Preparación sugerida:</b><ul class="mb-0">{% for t in rec.preparation %}<li>{{ t }}</li>{% endfor %}</ul></div>{% endif %}
+  </div>
+
+  <!-- Aplicar -->
+  <div class="card p-4 mb-4">
+    <h2 class="h5">{{ 'Crear el dataset y entrenar' if mode == 'upload' else 'Entrenar con este dataset' }}</h2>
+    <div class="row g-3">
+      {% if mode == 'upload' %}
+      <div class="col-md-4"><label class="form-label small">Nombre del dataset</label><input class="form-control form-control-sm" name="name" value="{{ r.filename.rsplit('.',1)[0] }}{{ ' (limpio)' if r.drop_columns }}"></div>
+      {% endif %}
+      <div class="col-md-3"><label class="form-label small">Columna objetivo</label>
+        <select class="form-select form-select-sm" name="target_column">{% for c in r.target_candidates %}<option {{ 'selected' if c.column == r.target }}>{{ c.column }}</option>{% endfor %}
+          {% if r.target not in r.target_candidates|map(attribute='column') %}<option selected>{{ r.target }}</option>{% endif %}</select></div>
+      <div class="col-md-3"><label class="form-label small">Prefijo de las definiciones</label><input class="form-control form-control-sm" name="prefix" value="{{ prefix }}"></div>
+    </div>
+    {% if mode == 'upload' %}
+    <div class="mt-3"><label class="form-label small mb-1">Columnas a eliminar (marcadas según el análisis)</label>
+      <div>{% for c in r.column_profile %}
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="drop" value="{{ c.column }}" id="d_{{ loop.index }}" {{ 'checked' if c.column in r.drop_columns }}>
+          <label class="form-check-label small {{ 'fw-semibold text-danger' if c.column in r.drop_columns }}" for="d_{{ loop.index }}">{{ c.column }}</label></div>{% endfor %}</div>
+    </div>
+    {% endif %}
+    <button class="btn btn-primary mt-3"><i class="bi bi-play-fill"></i> {{ 'Crear dataset y entrenar las definiciones marcadas' if mode == 'upload' else 'Entrenar las definiciones marcadas' }}</button>
+    <div class="form-text">Si no marca ninguna definición, {{ 'sólo se crea el dataset' if mode == 'upload' else 'no se entrena nada' }}.</div>
+  </div>
+</form>
+{% endif %}
+
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h2 class="h5">Hallazgos</h2>
+    {% if r.findings %}
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>Nivel</th><th>Columna</th><th>Tipo</th><th>Detalle</th></tr></thead>
+      <tbody>{% for f in r.findings %}{% set s = sev[f.severity] %}
+        <tr><td><span class="badge text-bg-{{ s[0] }}"><i class="bi bi-{{ s[1] }}"></i> {{ f.severity|capitalize }}</span></td>
+          <td><code>{{ f.column or '—' }}</code></td><td class="small">{{ f.kind }}</td><td class="small">{{ f.message }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="text-body-secondary mb-0">Sin hallazgos.</p>{% endif %}
+  </div></div>
+  <div class="col-lg-5">
+    {% if r.balance %}<div class="card p-3 mb-4">
+      <h2 class="h5">Columna objetivo: <code>{{ r.target }}</code> <span class="small text-body-secondary">({{ r.target_source }})</span></h2>
+      <div class="row g-2 text-center">
+        <div class="col-4"><div class="kpi"><div class="label">Positivos</div><div class="value fs-4">{{ r.balance.positives|num }}</div></div></div>
+        <div class="col-4"><div class="kpi"><div class="label">Negativos</div><div class="value fs-4">{{ r.balance.negatives|num }}</div></div></div>
+        <div class="col-4"><div class="kpi"><div class="label">Prevalencia</div><div class="value fs-4">{{ r.balance.prevalence|pct(3) }}</div></div></div>
+      </div>
+      {% if r.target_candidates|length > 1 %}<p class="small text-body-secondary mt-2 mb-0">Otras candidatas: {% for c in r.target_candidates[1:] %}<code>{{ c.column }}</code> {% endfor %}</p>{% endif %}
+    </div>{% endif %}
+    {% if r.benchmark %}<div class="card p-3">
+      <h2 class="h5">Prueba rápida <span class="small text-body-secondary">({{ r.benchmark.rows|num }} filas; azar = AUC-PR {{ r.benchmark.baseline_ap|num(4) }})</span></h2>
+      <table class="table table-sm small mb-2">
+        <thead><tr><th>Modelo</th><th class="text-end">AUC-PR</th><th class="text-end">Precisión</th><th class="text-end">Recall</th></tr></thead>
+        <tbody>{% for m in r.benchmark.models %}<tr><td>{{ m.name }}</td><td class="text-end fw-semibold">{{ m.auc_pr|num(3) }}</td><td class="text-end">{{ m.precision|num(3) }}</td><td class="text-end">{{ m.recall|num(3) }}</td></tr>{% endfor %}</tbody>
+      </table>
+      {% set xg = r.benchmark.models[1] %}
+      <p class="small mb-1"><b>Variables más influyentes (XGBoost):</b></p>
+      <div class="chart-box sm"><canvas id="imp" aria-label="Importancia de variables en la prueba rápida"></canvas></div>
+      <p class="small text-body-secondary mt-2 mb-0">Resultados orientativos sobre una muestra y con modelos pequeños; el entrenamiento completo suele mejorar.</p>
+    </div>{% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if r.benchmark %}
+<script>
+const imp = {{ r.benchmark.models[1].importance|tojson }};
+barChart("imp", imp.map(i => i.feature), [{label: "Participación en la importancia", data: imp.map(i => i.share),
+  backgroundColor: css("--fg-series-legit"), barThickness: 14}], {indexAxis: "y", plugins: {legend: {display: false},
+  tooltip: {callbacks: {label: c => (c.raw * 100).toFixed(1) + " %"}}}, scales: {x: {ticks: {callback: v => (v*100).toFixed(0) + " %", color: css("--fg-text-muted")}, grid: {color: css("--fg-grid")}}, y: {ticks: {color: css("--fg-text-muted")}, grid: {display: false}}}});
+</script>
+{% endif %}
+{% endblock %}

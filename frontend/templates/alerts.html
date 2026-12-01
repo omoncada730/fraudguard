@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, level_badge with context %}
+{% block title %}Alertas{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Cola de alertas <span class="text-body-secondary fs-6">({{ data.total|num }})</span></h1>
+<form class="card p-3 mb-3" method="get">
+  <div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3"><label class="form-label small mb-1">Estado</label>
+      <select class="form-select form-select-sm" name="status">
+        {% for k in ['pendiente','en_revision','fraude_confirmado','falso_positivo','todas'] %}<option value="{{ k }}" {{ 'selected' if args.get('status','pendiente')==k }}>{{ STATUS.get(k, 'Todas') }}</option>{% endfor %}
+      </select></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Prioridad</label>
+      <select class="form-select form-select-sm" name="level"><option value="">Todas</option>
+        {% for l in ['crítica','alta','media','baja'] %}<option {{ 'selected' if args.get('level')==l }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Probabilidad mínima</label>
+      <input class="form-control form-control-sm" type="number" step="0.05" min="0" max="1" name="min_prob" value="{{ args.get('min_prob','') }}"></div>
+    <div class="col-6 col-md-2"><label class="form-label small mb-1">Lote</label>
+      <input class="form-control form-control-sm" type="number" name="batch_id" value="{{ args.get('batch_id','') }}"></div>
+    <div class="col-12 col-md-3"><button class="btn btn-sm btn-primary w-100"><i class="bi bi-funnel"></i> Filtrar</button></div>
+  </div>
+</form>
+<div class="card p-3">
+  {% if data["items"] %}
+  <div class="table-responsive"><table class="table table-hover mb-0">
+    <thead><tr><th>#</th><th>Prioridad</th><th>Probabilidad</th><th>Monto</th><th>Variable principal</th><th>Estado</th><th>Lote</th><th>Fecha</th></tr></thead>
+    <tbody>{% for a in data["items"] %}
+      <tr onclick="location='{{ url_for('alert_detail', alert_id=a.id) }}'" style="cursor:pointer">
+        <td>{{ a.id }}</td><td>{{ level_badge(a.level) }}</td><td>{{ a.probability|pct(1) }}</td><td>{{ a.amount|num(2) }}</td>
+        <td><code>{{ a.top_feature or '—' }}</code></td><td>{{ status_badge(a.status) }}</td><td>{{ a.batch_id }}</td><td>{{ a.created_at|dt }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  <div class="d-flex justify-content-between mt-3">
+    {% set q = args.to_dict() %}
+    {% if page > 1 %}{% set _ = q.update({'page': page-1}) %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('alerts', **q) }}">← Anterior</a>{% else %}<span></span>{% endif %}
+    {% if page * 50 < data.total %}{% set _ = q.update({'page': page+1}) %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('alerts', **q) }}">Siguiente →</a>{% endif %}
+  </div>
+  {% else %}<p class="text-body-secondary mb-0">No hay alertas con estos filtros.</p>{% endif %}
+</div>
+{% endblock %}

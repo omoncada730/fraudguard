@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Usuarios{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Usuarios y roles</h1>
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card p-4">
+    <h2 class="h5">Nuevo usuario</h2>
+    <form method="post">
+      <div class="mb-2"><label class="form-label small">Correo</label><input class="form-control" type="email" name="email" required></div>
+      <div class="mb-2"><label class="form-label small">Nombre</label><input class="form-control" name="full_name"></div>
+      <div class="mb-2"><label class="form-label small">Contraseña (≥ 8)</label><input class="form-control" type="password" name="password" minlength="8" required></div>
+      <div class="mb-3"><label class="form-label small">Rol</label><select class="form-select" name="role">{% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if k=='analista' }}>{{ v }}</option>{% endfor %}</select></div>
+      <button class="btn btn-primary w-100">Crear</button>
+    </form>
+    <hr>
+    <ul class="small text-body-secondary mb-0 ps-3">
+      <li><strong>Analista</strong>: revisa y resuelve alertas, puntúa transacciones.</li>
+      <li><strong>Jefe de riesgo</strong>: además carga datasets, entrena y promueve modelos.</li>
+      <li><strong>Auditor</strong>: consulta la bitácora y los indicadores.</li>
+      <li><strong>Administrador</strong>: todo, incluida la gestión de usuarios.</li>
+    </ul>
+  </div></div>
+  <div class="col-lg-8"><div class="card p-3">
+    <div class="table-responsive"><table class="table mb-0">
+      <thead><tr><th>#</th><th>Correo</th><th>Nombre</th><th>Rol</th><th>2FA</th><th>Estado</th><th></th></tr></thead>
+      <tbody>{% for u in users %}<tr><td>{{ u.id }}</td><td>{{ u.email }}</td><td>{{ u.full_name }}</td><td>{{ ROLES[u.role] }}</td>
+        <td>{% if u.totp_enabled %}<i class="bi bi-shield-check text-success" title="Activo"></i>{% else %}<i class="bi bi-shield-x text-body-secondary" title="Inactivo"></i>{% endif %}</td>
+        <td>{{ 'Activo' if u.active else 'Inactivo' }}</td>
+        <td>{% if u.id != me.id %}<form method="post"><button class="btn btn-sm btn-outline-secondary" name="toggle" value="{{ u.id }}">{{ 'Desactivar' if u.active else 'Activar' }}</button></form>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endblock %}

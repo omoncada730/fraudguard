@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Mi cuenta{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Mi cuenta</h1>
+<div class="row g-4">
+  <div class="col-md-5"><div class="card p-4">
+    <dl class="row mb-0">
+      <dt class="col-5">Correo</dt><dd class="col-7">{{ me.email }}</dd>
+      <dt class="col-5">Rol</dt><dd class="col-7">{{ ROLES[me.role] }}</dd>
+      <dt class="col-5">Segundo factor</dt><dd class="col-7">{% if me.totp_enabled %}<span class="badge text-bg-success"><i class="bi bi-shield-check"></i> Activo</span>{% else %}<span class="badge text-bg-warning"><i class="bi bi-shield-exclamation"></i> Inactivo</span>{% endif %}</dd>
+    </dl>
+  </div></div>
+  <div class="col-md-7"><div class="card p-4">
+    <h2 class="h5">Autenticación reforzada (RNF-04)</h2>
+    {% if setup %}
+      <p>Escanee el código con Google Authenticator, Microsoft Authenticator u otra app TOTP, o ingrese la clave manualmente:</p>
+      <div class="d-flex gap-4 flex-wrap align-items-center mb-3">
+        <div id="qr" class="bg-white p-2 rounded"></div>
+        <code class="fs-6">{{ setup.secret }}</code>
+      </div>
+      <form method="post" class="d-flex gap-2">
+        <input type="hidden" name="action" value="enable">
+        <input class="form-control" name="code" placeholder="Código de 6 dígitos" maxlength="6" required style="max-width:200px">
+        <button class="btn btn-success">Activar</button>
+      </form>
+      <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+      <script>new QRCode(document.getElementById("qr"), {text: {{ setup.otpauth_uri|tojson }}, width: 160, height: 160});</script>
+    {% else %}
+      <p class="text-body-secondary">Active un segundo factor TOTP; se pedirá en cada ingreso.</p>
+      <form method="post"><input type="hidden" name="action" value="setup"><button class="btn btn-primary"><i class="bi bi-qr-code"></i> {{ 'Reconfigurar' if me.totp_enabled else 'Configurar' }} segundo factor</button></form>
+    {% endif %}
+  </div></div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% from "_macros.html" import ok_icon with context %}
+{% block title %}{{ m.version }}{% endblock %}
+{% block content %}
+{% set t = m.metrics.test %}{% set v = m.metrics.validation %}{% set r = m.report %}
+<nav class="small mb-2"><a href="{{ url_for('models') }}">Modelos</a> / {{ m.version }}</nav>
+<div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-4">
+  <div><h1 class="h3 mb-1">{{ m.version }}</h1>
+    <span class="text-body-secondary">{{ m.algorithm_label }} · remuestreo <code>{{ r.config.resampling }}</code> · semilla {{ r.config.seed }} · umbral {{ m.threshold|num(4) }}</span></div>
+  {% if m.is_active %}<span class="badge text-bg-success fs-6"><i class="bi bi-broadcast"></i> En producción</span>
+  {% elif me.role in ('admin', 'jefe_riesgo') %}
+  <form method="post" action="{{ url_for('model_promote', model_id=m.id) }}" class="card p-3" style="max-width:420px">
+    <div class="small mb-2">Criterios RNF-02: recall ≥ {{ m.meets_criteria.min_recall }} {{ ok_icon(m.meets_criteria.recall) }} · AUC-PR ≥ {{ m.meets_criteria.min_auc_pr }} {{ ok_icon(m.meets_criteria.auc_pr) }}</div>
+    {% if not m.meets_criteria.ok %}
+      <div class="small text-danger mb-2">No cumple los criterios. Sólo un administrador puede forzar la promoción, con justificación (queda en la bitácora).</div>
+      {% if me.role == 'admin' %}<input type="hidden" name="force" value="1"><input class="form-control form-control-sm mb-2" name="reason" placeholder="Justificación (≥ 10 caracteres)" minlength="10" required>{% endif %}
+    {% endif %}
+    <button class="btn btn-sm btn-{{ 'success' if m.meets_criteria.ok else 'outline-danger' }}" {{ 'disabled' if not m.meets_criteria.ok and me.role != 'admin' }}><i class="bi bi-rocket-takeoff"></i> Promover a producción</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="row g-3 mb-4">
+  {% for label, key in [('Precisión','precision'), ('Recall','recall'), ('F1','f1'), ('AUC-PR','auc_pr'), ('MCC','mcc'), ('AUC-ROC','auc_roc')] %}
+  <div class="col-6 col-md-2"><div class="card kpi p-3 h-100"><div class="label">{{ label }} <span class="small">(prueba)</span></div>
+    <div class="value">{{ t[key]|num(3) }}</div><div class="small text-body-secondary">validación {{ v[key]|num(3) }}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card p-3 h-100">
+    <h2 class="h5">Matriz de confusión <span class="small text-body-secondary">(prueba)</span></h2>
+    {% set c = t.confusion %}
+    <table class="table table-bordered text-center mb-2">
+      <thead><tr><th></th><th>Pred. legítima</th><th>Pred. fraude</th></tr></thead>
+      <tbody><tr><th>Real legítima</th><td>{{ c.tn|num }}<div class="small text-body-secondary">VN</div></td><td class="table-warning">{{ c.fp|num }}<div class="small">FP · fricción al cliente</div></td></tr>
+             <tr><th>Real fraude</th><td class="table-danger">{{ c.fn|num }}<div class="small">FN · pérdida</div></td><td class="table-success">{{ c.tp|num }}<div class="small">VP</div></td></tr></tbody>
+    </table>
+    <p class="small text-body-secondary mb-0">Exactitud {{ t.accuracy|pct(2) }} — referencial, engañosa con clases desbalanceadas.</p>
+  </div></div>
+  <div class="col-lg-4"><div class="card p-3 h-100">
+    <h2 class="h5">Curva precisión–exhaustividad</h2>
+    <div class="chart-box sm"><canvas id="pr" aria-label="Curva precisión-exhaustividad"></canvas></div>
+  </div></div>
+  <div class="col-lg-4"><div class="card p-3 h-100">
+    <h2 class="h5">Partición y reproducibilidad</h2>
+    {% set s = r.split %}
+    <table class="table table-sm small mb-0">
+      <tr><td>Entrenamiento</td><td class="text-end">{{ s.train|num }} ({{ s.train_fraud|num }} fraudes)</td></tr>
+      <tr><td>…tras remuestreo</td><td class="text-end">{{ s.train_after_resampling|num }} ({{ s.train_fraud_after_resampling|num }} fraudes)</td></tr>
+      <tr><td>Validación</td><td class="text-end">{{ s.val|num }} ({{ s.val_fraud|num }} fraudes)</td></tr>
+      <tr><td>Prueba (intacta)</td><td class="text-end">{{ s.test|num }} ({{ s.test_fraud|num }} fraudes)</td></tr>
+      <tr><td>Hash conjunto de prueba</td><td class="text-end hash">{{ s.test_hash }}</td></tr>
+      <tr><td>Tiempo de ajuste</td><td class="text-end">{{ r.timing.fit_seconds|num(2) }} s</td></tr>
+      <tr><td>Inferencia por transacción</td><td class="text-end">{{ r.timing.inference_ms_per_tx|num(4) }} ms</td></tr>
+    </table>
+  </div></div>
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h2 class="h5">Importancia global (media |SHAP|)</h2>
+    {% if r.global_importance %}<div class="chart-box" style="height:360px"><canvas id="imp" aria-label="Importancia global SHAP"></canvas></div>
+    {% else %}<p class="text-body-secondary">No disponible.</p>{% endif %}
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100">
+    <h2 class="h5">Configuración</h2>
+    <pre class="json bg-body-tertiary p-2 rounded mb-0">{{ r.config|tojson_pretty }}</pre>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% set r = m.report %}
+<script>
+prChart("pr", {{ r.pr_curve|tojson }});
+const imp = {{ r.global_importance|tojson }};
+if (imp && imp.length) barChart("imp", imp.map(i => i.feature), [{label: "media |SHAP|", data: imp.map(i => i.mean_abs_shap),
+  backgroundColor: css("--fg-series-legit"), barThickness: 14}], {indexAxis: "y", plugins: {legend: {display: false}}});
+</script>
+{% endblock %}

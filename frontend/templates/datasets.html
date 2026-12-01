@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Datasets{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Datasets</h1>
+<div class="row g-4">
+  <div class="col-lg-4"><div class="card p-4">
+    <h2 class="h5">Cargar dataset para entrenar</h2>
+    <p class="small text-body-secondary">CSV con una columna objetivo binaria (0 = legítima, 1 = fraude) y variables numéricas.
+      Esquema de referencia: <code>Time, V1…V28, Amount, Class</code> (Worldline &amp; ML Group–ULB, Kaggle).</p>
+    <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true; this.querySelector('button').innerHTML='<span class=\'spinner-border spinner-border-sm\'></span> Cargando…'">
+      <div class="mb-3"><label class="form-label">Archivo CSV</label><input class="form-control" type="file" name="file" accept=".csv" required></div>
+      <div class="mb-3"><label class="form-label">Nombre</label><input class="form-control" name="name" placeholder="p. ej. creditcard ULB 2013"></div>
+      <div class="mb-3"><label class="form-label">Columna objetivo</label><input class="form-control" name="target_column" value="Class"></div>
+      <button class="btn btn-primary w-100"><i class="bi bi-upload"></i> Cargar y perfilar</button>
+    </form>
+    <hr>
+    <a class="btn btn-outline-primary w-100" href="{{ url_for('dataset_analyze') }}"><i class="bi bi-clipboard2-pulse"></i> Analizar antes de cargar</a>
+    <div class="form-text">Recomendado: detecta fugas de etiqueta, identificadores y contadores de tiempo, y sugiere con qué modelos entrenar.</div>
+  </div></div>
+  <div class="col-lg-8"><div class="card p-3">
+    {% if datasets %}
+    <div class="table-responsive"><table class="table table-hover mb-0">
+      <thead><tr><th>#</th><th>Nombre</th><th class="text-end">Filas</th><th class="text-end">Fraudes</th><th class="text-end">% fraude</th><th>Cargado</th><th></th></tr></thead>
+      <tbody>{% for d in datasets %}
+        <tr><td>{{ d.id }}</td><td><a href="{{ url_for('dataset_detail', dataset_id=d.id) }}">{{ d.name }}</a>
+          {% if d.parent_id %}<span class="badge text-bg-light border">retroalimentación de #{{ d.parent_id }}</span>{% endif %}</td>
+          <td class="text-end">{{ d.rows|num }}</td><td class="text-end">{{ d.n_fraud|num }}</td><td class="text-end">{{ d.fraud_rate|pct(3) }}</td>
+          <td>{{ d.created_at|dt }}</td>
+          <td><a class="btn btn-sm btn-outline-primary" href="{{ url_for('dataset_detail', dataset_id=d.id) }}">Ver / entrenar</a></td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}<p class="text-body-secondary mb-0">Aún no se cargan datasets. Puede usar <code>data/samples/sample_creditcard.csv</code> (sintético) o descargar el original de Kaggle.</p>{% endif %}
+  </div></div>
+</div>
+{% endblock %}

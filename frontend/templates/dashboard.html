@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, level_badge with context %}
+{% block title %}Tablero{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <h1 class="h3 mb-0">Tablero de prevención de fraude</h1>
+  {% if ov.active_model %}
+    <span class="text-body-secondary small">Modelo activo: <a href="{{ url_for('model_detail', model_id=ov.active_model.id) }}" class="fw-semibold">{{ ov.active_model.version }}</a> · umbral {{ ov.active_model.threshold|num(3) }}</span>
+  {% endif %}
+</div>
+
+{% if not ov.active_model %}
+<div class="alert alert-info"><i class="bi bi-info-circle"></i> Aún no hay un modelo en producción.
+  Pasos: <a href="{{ url_for('datasets') }}">1. Cargar dataset</a> → <a href="{{ url_for('model_configs') }}">2. Definir y entrenar</a> → <a href="{{ url_for('models') }}">3. Comparar y promover</a> → <a href="{{ url_for('score') }}">4. Puntuar transacciones</a>.</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  {% set m = ov.active_model.metrics if ov.active_model else {} %}
+  {% for label, value in [
+      ('Transacciones puntuadas', ov.transactions_scored|num),
+      ('Alertas pendientes', (ov.alerts_by_status.get('pendiente', 0))|num),
+      ('Fraudes confirmados', (ov.alerts_by_status.get('fraude_confirmado', 0))|num),
+      ('Falsos positivos', (ov.alerts_by_status.get('falso_positivo', 0))|num),
+      ('Precisión observada', ov.observed_precision|pct),
+      ('Monto en fraudes detectados', '$ ' ~ (ov.prevented_amount|num(0))),
+      ('Recall en prueba', m.get('recall')|pct),
+      ('Latencia P95 en línea (modelo)', (ov.latency_ms_p95|num(1)) ~ ' ms')] %}
+  <div class="col-6 col-md-3"><div class="card kpi p-3 h-100"><div class="label">{{ label }}</div><div class="value">{{ value }}</div></div></div>
+  {% endfor %}
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8"><div class="card p-3 h-100">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h5 mb-0">Cola priorizada</h2><a href="{{ url_for('alerts') }}" class="small">Ver todas →</a>
+    </div>
+    {% if alerts["items"] %}
+    <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+      <thead><tr><th>#</th><th>Prioridad</th><th>Probabilidad</th><th>Monto</th><th>Variable principal</th><th>Fecha</th></tr></thead>
+      <tbody>{% for a in alerts["items"] %}
+        <tr onclick="location='{{ url_for('alert_detail', alert_id=a.id) }}'" style="cursor:pointer">
+          <td>{{ a.id }}</td><td>{{ level_badge(a.level) }}</td><td>{{ a.probability|pct(1) }}</td>
+          <td>{{ a.amount|num(2) }}</td><td><code>{{ a.top_feature or '—' }}</code></td><td>{{ a.created_at|dt }}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}<p class="text-body-secondary mb-0">No hay alertas pendientes.</p>{% endif %}
+  </div></div>
+  <div class="col-lg-4"><div class="card p-3 h-100">
+    <h2 class="h5">Alertas por estado</h2>
+    {% if ov.alerts_total %}<div class="chart-box sm"><canvas id="byStatus" aria-label="Alertas por estado"></canvas></div>{% else %}<p class="text-body-secondary">Sin alertas aún.</p>{% endif %}
+    <hr>
+    <h2 class="h6">Monitoreo de deriva</h2>
+    {% if ov.last_drift %}<p class="mb-0">Último lote #{{ ov.last_drift.batch_id }}: {{ status_badge(ov.last_drift.status) }} <a class="small" href="{{ url_for('drift_detail', report_id=ov.last_drift.id) }}">detalle</a></p>
+    {% else %}<p class="text-body-secondary mb-0">Se genera al puntuar lotes de ≥ 50 transacciones.</p>{% endif %}
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const st = {{ ov.alerts_by_status|tojson }};
+const order = ["pendiente", "en_revision", "fraude_confirmado", "falso_positivo"];
+const names = {{ STATUS|tojson }};
+barChart("byStatus", order.map(k => names[k]), [{label: "Alertas", data: order.map(k => st[k] || 0),
+  backgroundColor: css("--fg-series-legit")}], {plugins: {legend: {display: false}}});
+</script>
+{% endblock %}

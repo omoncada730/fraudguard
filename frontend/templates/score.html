@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge, level_badge with context %}
+{% block title %}Puntuar{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Puntuar transacciones</h1>
+<p class="text-body-secondary mb-4">Usa el modelo en producción. Las transacciones sobre el umbral generan alertas con explicación SHAP y quedan en la bitácora.</p>
+<div class="row g-4">
+  <div class="col-lg-6"><div class="card p-4 h-100">
+    <h2 class="h5">Transacción en línea</h2>
+    <div class="mb-2 small">Cargar ejemplo del dataset del modelo en producción: <a href="{{ url_for('score', sample='any') }}">aleatoria</a> · <a href="{{ url_for('score', sample='fraud') }}">fraudulenta</a></div>
+    <form method="post">
+      <input type="hidden" name="mode" value="single">
+      <input class="form-control form-control-sm mb-2" name="external_id" placeholder="ID externo (opcional)">
+      <textarea class="form-control font-monospace" name="tx" rows="12" required placeholder='{"Time": 406, "V1": -2.31, ..., "Amount": 0.0}'>{{ tx_json }}</textarea>
+      <button class="btn btn-primary mt-3"><i class="bi bi-lightning-charge"></i> Puntuar</button>
+    </form>
+  </div></div>
+  <div class="col-lg-6"><div class="card p-4 h-100">
+    <h2 class="h5">Lote / micro-lote (CSV)</h2>
+    <p class="small text-body-secondary">Si el archivo incluye la columna objetivo, se mide la efectividad del modelo en el lote (OE2). Lotes de ≥ 50 filas generan reporte de deriva.</p>
+    <form method="post" enctype="multipart/form-data" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').innerHTML='<span class=\'spinner-border spinner-border-sm\'></span> Procesando…'">
+      <input type="hidden" name="mode" value="batch">
+      <div class="mb-3"><input class="form-control" type="file" name="file" accept=".csv" required></div>
+      <div class="row g-2 mb-3">
+        <div class="col"><input class="form-control form-control-sm" name="name" placeholder="Nombre del lote"></div>
+        <div class="col"><input class="form-control form-control-sm" name="target_column" value="Class" title="Columna de etiqueta (si existe)"></div>
+      </div>
+      <button class="btn btn-primary"><i class="bi bi-collection"></i> Procesar lote</button>
+    </form>
+  </div></div>
+</div>
+
+{% if result %}
+<div class="card p-4 mt-4">
+  <div class="d-flex flex-wrap gap-4 align-items-center mb-3">
+    <div><div class="small text-body-secondary">Probabilidad de fraude</div><div class="display-6 fw-semibold">{{ result.probability|pct(2) }}</div></div>
+    <div><div class="small text-body-secondary">Clasificación</div>
+      <span class="badge fs-6 text-bg-{{ 'danger' if result.predicted_class else 'success' }}"><i class="bi bi-{{ 'exclamation-octagon' if result.predicted_class else 'check-circle' }}"></i> {{ result.label|capitalize }}</span></div>
+    <div class="small text-body-secondary">Umbral {{ result.threshold|num(4) }} · modelo {{ result.model_version }} · {{ result.latency_ms|num(1) }} ms</div>
+    {% if result.alert_id %}<a class="btn btn-outline-danger btn-sm ms-auto" href="{{ url_for('alert_detail', alert_id=result.alert_id) }}">Ver alerta #{{ result.alert_id }} ({{ result.priority }})</a>{% endif %}
+  </div>
+  <h3 class="h6">Variables que más contribuyeron <span class="small text-body-secondary">(<span class="legend-swatch" style="background:var(--fg-risk-up)"></span>aumenta riesgo · <span class="legend-swatch" style="background:var(--fg-risk-down)"></span>reduce riesgo)</span></h3>
+  <div class="chart-box sm"><canvas id="shap" aria-label="Contribuciones SHAP"></canvas></div>
+</div>
+{% endif %}
+
+{% if batch %}
+<div class="card p-4 mt-4">
+  <h2 class="h5">Resultado del lote #{{ batch.batch_id }}</h2>
+  <div class="row g-3 mb-3">
+    {% for label, value in [('Transacciones', batch.rows|num), ('Alertas', batch.alerts|num), ('Tasa de alerta', (batch.alerts / batch.rows)|pct(2)),
+                            ('Tiempo total', (batch.latency_ms_total|num(0)) ~ ' ms'), ('Por transacción', (batch.latency_ms_per_tx|num(3)) ~ ' ms')] %}
+    <div class="col-6 col-md"><div class="card kpi p-3"><div class="label">{{ label }}</div><div class="value">{{ value }}</div></div></div>
+    {% endfor %}
+  </div>
+  {% if batch.drift %}
+  <div class="alert alert-{{ {'estable':'success','advertencia':'warning','critico':'danger'}[batch.drift.status] }}">
+    <strong>Deriva: {{ status_badge(batch.drift.status) }}</strong> {{ batch.drift.recommendation }}
+    {% if batch.drift.performance %}<br>Efectividad en el lote: recall {{ batch.drift.performance.recall|num(3) }}, precisión {{ batch.drift.performance.precision|num(3) }}, AUC-PR {{ batch.drift.performance.auc_pr|num(3) }}
+      {% if batch.drift.performance.recall_drop is defined %}(caída de recall vs prueba: {{ batch.drift.performance.recall_drop|num(3) }}){% endif %}{% endif %}
+    <a href="{{ url_for('drift_detail', report_id=batch.drift.id) }}">Ver reporte</a>
+  </div>
+  {% endif %}
+  {% if batch.top_alerts %}
+  <a class="btn btn-sm btn-outline-primary mb-2" href="{{ url_for('alerts', batch_id=batch.batch_id, status='todas') }}">Abrir alertas de este lote en la cola</a>
+  <div class="table-responsive"><table class="table table-sm table-hover">
+    <thead><tr><th>Alerta</th><th>Prioridad</th><th>Probabilidad</th><th>Variables principales</th></tr></thead>
+    <tbody>{% for i in batch.top_alerts[:50] %}
+      <tr><td><a href="{{ url_for('alert_detail', alert_id=i.alert_id) }}">#{{ i.alert_id }}</a></td><td>{{ level_badge(i.priority) }}</td><td>{{ i.probability|pct(1) }}</td>
+        <td class="small">{% for e in (i.explanation or [])[:3] %}<code>{{ e.feature }}</code> {{ '↑' if e.shap > 0 else '↓' }} {% endfor %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if result %}<script>shapChart("shap", {{ result.explanation|tojson }});</script>{% endif %}
+{% endblock %}

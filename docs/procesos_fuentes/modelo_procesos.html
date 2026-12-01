@@ -1,0 +1,399 @@
+<title>Procesos FraudGuard</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: índice de módulos arriba, luego una sección por módulo con ficha (actores, entradas, salidas, reglas) + diagrama */
+:root {
+  --bg: #f5f7fa; --surface: #ffffff; --fg: #0f1e33; --muted: #52627a; --line: #d9e0ea;
+  --blue: #2a78d6; --orange: #eb6834; --blue-soft: #e6f0fb; --orange-soft: #fdeee6;
+  --display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --body: "Inter", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0b1626; --surface: #12223a; --fg: #e7edf6; --muted: #9aaac0; --line: #26395a;
+  --blue: #5b9bea; --orange: #f2895d; --blue-soft: #16304f; --orange-soft: #3a2418; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0b1626; --surface: #12223a; --fg: #e7edf6; --muted: #9aaac0; --line: #26395a;
+  --blue: #5b9bea; --orange: #f2895d; --blue-soft: #16304f; --orange-soft: #3a2418; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: 2rem; } h2 { font-size: 1.4rem; } h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lead { color: var(--muted); max-width: 70ch; margin: 8px 0 0; }
+header { display: flex; gap: 16px; align-items: center; margin-bottom: 24px; }
+header svg { flex: none; }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 8px; }
+nav a { text-decoration: none; color: var(--fg); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 12px; font-size: .85rem; }
+nav a:hover, nav a:focus-visible { border-color: var(--blue); outline: none; }
+nav a b { color: var(--blue); font-family: var(--display); }
+section { margin-top: 40px; scroll-margin-top: 16px; }
+.head { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; border-bottom: 2px solid var(--line); padding-bottom: 8px; }
+.tag { font-family: var(--display); font-weight: 700; color: var(--blue); }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin: 16px 0; }
+.facts > div { min-width: 0; }
+.facts p, .facts ul { margin: 4px 0 0; font-size: .9rem; }
+.facts ul { padding-left: 18px; }
+.rule { background: var(--orange-soft); border-left: 3px solid var(--orange); padding: 8px 12px; border-radius: 4px; font-size: .9rem; }
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+.diagram pre.mermaid { margin: 0; text-align: center; background: transparent; }
+code { font-size: .85em; background: var(--blue-soft); padding: 1px 5px; border-radius: 3px; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: .85rem; color: var(--muted); margin-top: 12px; }
+.legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; border: 1px solid var(--line); }
+.l-act::before { background: var(--orange-soft) !important; } .l-sys::before { background: var(--blue-soft) !important; }
+.l-dec::before { background: var(--surface) !important; transform: rotate(45deg); }
+footer { margin-top: 48px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); padding-top: 12px; }
+</style>
+
+<div class="wrap">
+<header>
+  <svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 8 13v17c0 15 10 26 24 30 14-4 24-15 24-30V13Z" fill="#2a78d6"/><path d="m21 32 8 8 15-16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="49" cy="15" r="6" fill="#eb6834"/></svg>
+  <div>
+    <h1>Modelo de procesos de FraudGuard</h1>
+    <p class="lead">Cómo fluye el trabajo por el sistema, desde el ingreso hasta el reentrenamiento, separado en 11 módulos. Cada módulo indica quién participa, qué entra, qué sale y las reglas que aplica el código.</p>
+  </div>
+</header>
+
+<nav aria-label="Módulos">
+  <a href="#general"><b>0</b> Visión general</a>
+  <a href="#m1"><b>P1</b> Acceso</a>
+  <a href="#m2"><b>P2</b> Datasets</a>
+  <a href="#m3"><b>P3</b> Análisis previo</a>
+  <a href="#m4"><b>P4</b> Configuración</a>
+  <a href="#m5"><b>P5</b> Entrenamiento</a>
+  <a href="#m6"><b>P6</b> Promoción</a>
+  <a href="#m7"><b>P7</b> Puntuación</a>
+  <a href="#m8"><b>P8</b> Alertas</a>
+  <a href="#m9"><b>P9</b> Deriva</a>
+  <a href="#m10"><b>P10</b> Reentrenamiento</a>
+  <a href="#m11"><b>P11</b> Auditoría</a>
+</nav>
+<div class="legend"><span class="l-act">Acción de una persona</span><span class="l-sys">Paso automático del sistema</span><span class="l-dec">Decisión</span></div>
+
+<section id="general">
+  <div class="head"><span class="tag">0</span><h2>Visión general</h2></div>
+  <p class="lead">El ciclo de vida del modelo es circular: los datos entran, se entrena y promueve un modelo, ese modelo puntúa transacciones, las alertas resueltas y la deriva alimentan una nueva versión. La auditoría registra cada paso.</p>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  P1([P1 Acceso<br/>login + 2FA + rol]) --> P2[P2 Datasets<br/>carga y perfil]
+  P2 --> P3[P3 Análisis previo<br/>apto / no apto]
+  P3 --> P4[P4 Configuración<br/>algoritmo, remuestreo, umbral]
+  P4 --> P5[P5 Entrenamiento<br/>cola + worker]
+  P5 --> P6{P6 Promoción<br/>recall ≥ 0,85<br/>AUC-PR ≥ 0,80}
+  P6 -- cumple --> P7[P7 Puntuación<br/>individual y por lotes]
+  P6 -- no cumple --> P4
+  P7 --> P8[P8 Alertas<br/>cola priorizada]
+  P7 --> P9[P9 Deriva<br/>PSI / KS por lote]
+  P8 -- etiquetas confirmadas --> P10[P10 Reentrenamiento<br/>dataset + retroalimentación]
+  P9 -- advertencia / crítico --> P10
+  P10 --> P5
+  P11[(P11 Auditoría<br/>bitácora con cadena hash)]
+  P2 -.-> P11
+  P5 -.-> P11
+  P6 -.-> P11
+  P7 -.-> P11
+  P8 -.-> P11
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class P1,P2,P3,P4,P8,P10 act;
+  class P5,P7,P9,P11 sys;
+  </pre></div>
+  <div class="facts">
+    <div><h3>Roles</h3><ul><li><b>Analista:</b> puntúa y resuelve alertas.</li><li><b>Jefe de riesgo:</b> además entrena y promueve.</li><li><b>Auditor:</b> sólo consulta la bitácora.</li><li><b>Admin:</b> todo, más usuarios y promoción forzada.</li></ul></div>
+    <div><h3>Componentes</h3><ul><li>Front Flask (puerto 5000)</li><li>API FastAPI (puerto 8010)</li><li>Worker de entrenamiento</li><li>Núcleo ML <code>fraudcore</code></li><li>Base SQLite <code>data/fraudguard.db</code></li></ul></div>
+  </div>
+</section>
+
+<section id="m1">
+  <div class="head"><span class="tag">P1</span><h2>Acceso y usuarios</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Todos los usuarios; el admin gestiona cuentas.</p></div>
+    <div><h3>Entradas</h3><p>Correo, contraseña y código TOTP si el 2FA está activo.</p></div>
+    <div><h3>Salidas</h3><p>Token JWT con el rol, que el front usa en cada llamada.</p></div>
+    <div><h3>Endpoints</h3><p><code>/auth/login</code>, <code>/auth/totp/setup</code>, <code>/auth/totp/enable</code>, <code>/users</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Usuario ingresa correo y clave]) --> B{¿Credenciales válidas<br/>y cuenta activa?}
+  B -- no --> X[Rechazo 401]
+  B -- sí --> C{¿2FA activo?}
+  C -- sí --> D[Pide código TOTP] --> E{¿Código válido?}
+  E -- no --> X
+  E -- sí --> F[Emite JWT con rol]
+  C -- no --> F
+  F --> G[Menú según rol]
+  H([Admin crea usuario o lo activa/desactiva]) --> I[(users)]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A,H act; class D,F,G,X,I sys;
+  </pre></div>
+</section>
+
+<section id="m2">
+  <div class="head"><span class="tag">P2</span><h2>Gestión de datasets</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Jefe de riesgo, admin.</p></div>
+    <div><h3>Entradas</h3><p>Archivo CSV con transacciones y una columna objetivo binaria.</p></div>
+    <div><h3>Salidas</h3><p>Dataset registrado con perfil: filas, fraudes, % de fraude, nulos y columnas.</p></div>
+    <div><h3>Endpoints</h3><p><code>POST /datasets</code>, <code>/datasets/{id}</code>, <code>/datasets/{id}/sample</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Sube CSV]) --> B[Lee el archivo] --> C{¿Esquema válido<br/>y objetivo binario?}
+  C -- no --> X[Error 422 con el motivo]
+  C -- sí --> D[Guarda el archivo en data/uploads]
+  D --> E[Calcula perfil y desbalance]
+  E --> F[(datasets)]
+  F --> G[Ficha del dataset en el front]
+  E -.-> AU[(audit_log)]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A act; class B,D,E,G,X,F,AU sys;
+  </pre></div>
+</section>
+
+<section id="m3">
+  <div class="head"><span class="tag">P3</span><h2>Análisis previo</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Jefe de riesgo, admin.</p></div>
+    <div><h3>Entradas</h3><p>CSV nuevo o dataset existente; columna objetivo opcional.</p></div>
+    <div><h3>Salidas</h3><p>Veredicto (apto / apto con reparos / no apto), hallazgos y recomendaciones de modelo, remuestreo y columnas a excluir.</p></div>
+    <div><h3>Endpoints</h3><p><code>/datasets/analyze</code>, <code>/datasets/{id}/analysis</code>, <code>/datasets/from-analysis</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Elige CSV o dataset]) --> B[Detecta columna objetivo]
+  B --> C{¿Binaria y existe?}
+  C -- no --> X[Veredicto: no apto]
+  C -- sí --> R
+  subgraph R [Revisión automática · precheck]
+    direction TB
+    D[Mide desbalance, nulos,<br/>identificadores y fugas] --> E[Benchmark rápido<br/>árbol de prueba]
+    E --> F[Hallazgos + recomendaciones]
+  end
+  R --> G{¿El usuario acepta?}
+  G -- sí --> H[Crea dataset y configuraciones<br/>sugeridas] --> P4[[P4]]
+  G -- no --> I[Corrige el archivo y vuelve a subir]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A,I act; class B,D,E,F,H,X sys;
+  </pre></div>
+  <p class="rule">Si hay menos de 10 fraudes se marca como crítico; con prevalencia bajo 1 % recomienda evaluar con AUC-PR y usar remuestreo híbrido.</p>
+</section>
+
+<section id="m4">
+  <div class="head"><span class="tag">P4</span><h2>Configuración de modelos</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Jefe de riesgo, admin.</p></div>
+    <div><h3>Entradas</h3><p>Algoritmo del catálogo, hiperparámetros, remuestreo, semilla, tamaños de validación y prueba, estrategia de umbral.</p></div>
+    <div><h3>Salidas</h3><p>Configuración guardada y reutilizable.</p></div>
+    <div><h3>Endpoints</h3><p><code>/models/catalog</code>, <code>/model-configs</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Elige algoritmo del catálogo]) --> B([Ajusta hiperparámetros,<br/>remuestreo y umbral])
+  B --> C{¿Valores válidos?}
+  C -- no --> X[Error 422:<br/>algoritmo o remuestreo desconocido,<br/>validación + prueba ≥ 0,8]
+  C -- sí --> D[(model_configs)]
+  D -.-> AU[(audit_log)]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A,B act; class X,D,AU sys;
+  </pre></div>
+  <p class="rule">Algoritmos: regresión logística, random forest, XGBoost, LightGBM, isolation forest y autoencoder. Remuestreo: ninguno, SMOTE, submuestreo o híbrido. Umbral: máximo F1 o recall objetivo (0,85 por defecto).</p>
+</section>
+
+<section id="m5">
+  <div class="head"><span class="tag">P5</span><h2>Entrenamiento</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Jefe de riesgo o admin lo solicita; el worker lo ejecuta.</p></div>
+    <div><h3>Entradas</h3><p>Dataset + configuración.</p></div>
+    <div><h3>Salidas</h3><p>Modelo entrenado: artefacto, umbral, métricas de prueba, referencia de deriva y SHAP.</p></div>
+    <div><h3>Endpoints</h3><p><code>POST /training-jobs</code>, <code>/training-jobs/{id}</code>, <code>/trained-models</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Solicita entrenamiento]) --> B[(training_jobs<br/>estado: queued)]
+  B --> C[Worker toma el trabajo<br/>queued → running]
+  C --> W
+  subgraph W [Pipeline del worker · fraudcore]
+    direction TB
+    D[1 · Separación estratificada<br/>entrenamiento / validación / prueba] --> E[2 · Remuestreo sólo en entrenamiento]
+    E --> F[3 · Ajuste del modelo]
+    F --> G[4 · Elige umbral en validación]
+    G --> H[5 · Mide en prueba intacta]
+    H --> I[6 · Guarda artefacto,<br/>referencia de deriva y SHAP]
+  end
+  W --> J{¿Hubo error?}
+  J -- no --> K[(trained_models<br/>estado: done)]
+  J -- sí --> L[estado: failed + mensaje]
+  C -. progreso % .-> P[Front muestra avance]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A act; class B,C,D,E,F,G,H,I,K,L,P sys;
+  </pre></div>
+  <p class="rule">Si el worker se corta, al reiniciar devuelve a la cola los trabajos que quedaron en «running».</p>
+</section>
+
+<section id="m6">
+  <div class="head"><span class="tag">P6</span><h2>Comparación y promoción</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Jefe de riesgo, admin (promoción forzada).</p></div>
+    <div><h3>Entradas</h3><p>Modelos entrenados y sus métricas de prueba.</p></div>
+    <div><h3>Salidas</h3><p>Un único modelo activo en producción.</p></div>
+    <div><h3>Endpoints</h3><p><code>/trained-models/{id}/promote</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Compara modelos:<br/>recall, AUC-PR, F1, MCC]) --> B([Elige uno y pide promoverlo])
+  B --> C{¿Recall ≥ 0,85<br/>y AUC-PR ≥ 0,80?}
+  C -- sí --> D[Desactiva el modelo anterior<br/>y activa el nuevo]
+  C -- no --> E{¿Admin con justificación<br/>de 10+ caracteres?}
+  E -- sí --> D2[Promoción forzada]
+  E -- no --> X[Rechazo 409 / 403]
+  D --> F[Se carga en memoria<br/>para puntuar]
+  D2 --> F
+  D -. model_promoted .-> AU[(audit_log)]
+  D2 -. model_promoted_override .-> AU
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A,B act; class D,D2,F,X,AU sys;
+  </pre></div>
+</section>
+
+<section id="m7">
+  <div class="head"><span class="tag">P7</span><h2>Puntuación de transacciones</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Analista, jefe de riesgo, admin, o un sistema externo por API.</p></div>
+    <div><h3>Entradas</h3><p>Una transacción (JSON), un archivo CSV o un micro-lote.</p></div>
+    <div><h3>Salidas</h3><p>Probabilidad, clase, prioridad, explicación SHAP top-5 y alerta si supera el umbral.</p></div>
+    <div><h3>Endpoints</h3><p><code>/score</code>, <code>/score/batch</code>, <code>/ingest/micro-batch</code>, <code>/batches</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A([Envía transacción, CSV<br/>o micro-lote]) --> B[Toma el modelo activo<br/>en memoria]
+  B --> C[Preprocesa igual que<br/>en el entrenamiento]
+  C --> D[Calcula probabilidad<br/>+ explicación SHAP]
+  D --> E{¿Probabilidad ≥ umbral?}
+  E -- sí --> F[Crea alerta con prioridad] --> P8[[P8]]
+  E -- no --> G[Sólo guarda el puntaje]
+  D --> H[(batches · transactions · scores)]
+  H --> I{¿Lote de 50+ filas?}
+  I -- sí --> P9[[P9 Deriva]]
+  H -.-> AU[(audit_log)]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class A act; class B,C,D,F,G,H,AU sys;
+  </pre></div>
+  <p class="rule">Prioridad según probabilidad: crítica ≥ 0,9 · alta ≥ 0,7 · media ≥ 0,5 · baja bajo 0,5. Meta de latencia: P95 ≤ 300 ms por transacción.</p>
+</section>
+
+<section id="m8">
+  <div class="head"><span class="tag">P8</span><h2>Gestión de alertas</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Analista, jefe de riesgo, admin.</p></div>
+    <div><h3>Entradas</h3><p>Alertas pendientes generadas en P7.</p></div>
+    <div><h3>Salidas</h3><p>Alerta resuelta como fraude confirmado o falso positivo, con observaciones. Es la etiqueta para reentrenar.</p></div>
+    <div><h3>Endpoints</h3><p><code>/alerts</code>, <code>/alerts/{id}</code>, <code>/alerts/{id}/resolve</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A[(Cola de alertas<br/>ordenada por probabilidad)] --> B([Filtra y abre una alerta])
+  B --> C[Muestra transacción<br/>y gráfico SHAP]
+  C --> D([Analiza las variables<br/>que más pesaron])
+  D --> E{¿Es fraude?}
+  E -- sí --> F[fraude_confirmado]
+  E -- no --> G[falso_positivo]
+  F --> H([Escribe observaciones])
+  G --> H
+  H --> I[(alerts: resuelta,<br/>analista y fecha)]
+  I -.-> AU[(audit_log)]
+  I --> P10[[P10]]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class B,D,H act; class A,C,F,G,I,AU sys;
+  </pre></div>
+</section>
+
+<section id="m9">
+  <div class="head"><span class="tag">P9</span><h2>Monitoreo de deriva</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Automático en cada lote; el jefe de riesgo revisa el panel.</p></div>
+    <div><h3>Entradas</h3><p>Lote puntuado + referencia guardada al entrenar.</p></div>
+    <div><h3>Salidas</h3><p>Reporte con semáforo (estable / advertencia / crítico) y recomendación.</p></div>
+    <div><h3>Endpoints</h3><p><code>/drift-reports</code>, <code>/drift-reports/{id}</code>, <code>/metrics/overview</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A[Lote de 50+ filas puntuado] --> B[PSI y KS por variable]
+  A --> C[PSI de las predicciones]
+  A --> D{¿El lote trae etiquetas?}
+  D -- sí --> E[Compara recall con el de prueba]
+  B --> F{Clasifica}
+  C --> F
+  E --> F
+  F -- "caída de recall ≥ 0,10, PSI pred ≥ 0,25<br/>o 3+ variables altas" --> R[Crítico: reentrenar]
+  F -- "alguna variable alta, 3+ moderadas<br/>o PSI pred ≥ 0,10" --> W[Advertencia: vigilar]
+  F -- resto --> S[Estable]
+  R --> G[(drift_reports)]
+  W --> G
+  S --> G
+  G --> H([Jefe de riesgo revisa el panel])
+  H --> P10[[P10]]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class H act; class A,B,C,E,R,W,S,G sys;
+  </pre></div>
+  <p class="rule">Umbrales de PSI: moderado ≥ 0,10, alto ≥ 0,25.</p>
+</section>
+
+<section id="m10">
+  <div class="head"><span class="tag">P10</span><h2>Retroalimentación y reentrenamiento</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Jefe de riesgo, admin. Es manual: nada se reentrena solo.</p></div>
+    <div><h3>Entradas</h3><p>Dataset original + alertas resueltas por los analistas.</p></div>
+    <div><h3>Salidas</h3><p>Nueva versión del dataset con las etiquetas confirmadas, lista para P5.</p></div>
+    <div><h3>Endpoints</h3><p><code>/datasets/{id}/augment-with-feedback</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A{{Disparador:<br/>deriva crítica, caída de recall<br/>o muchas alertas resueltas}} --> B([Pulsa «Crear versión<br/>con retroalimentación»])
+  B --> Q{¿Hay transacciones<br/>etiquetadas?}
+  Q -- no --> X[Rechazo 409]
+  Q -- sí --> C[Une el dataset con las<br/>transacciones etiquetadas:<br/>alertas resueltas y lotes con etiqueta]
+  C --> D[(Nuevo dataset<br/>«+ retroalimentación»)]
+  D --> E([Lanza entrenamiento]) --> P5[[P5]]
+  P5 --> F([Compara con el modelo activo]) --> P6[[P6]]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class B,E,F act; class C,D sys;
+  </pre></div>
+  <p class="rule">Cuidado: si las transacciones etiquetadas salen del conjunto de prueba original, el nuevo modelo se evalúa con datos que ya vio y sus métricas se inflan.</p>
+</section>
+
+<section id="m11">
+  <div class="head"><span class="tag">P11</span><h2>Auditoría</h2></div>
+  <div class="facts">
+    <div><h3>Actores</h3><p>Escritura automática desde todos los módulos; consulta: auditor, jefe de riesgo, admin.</p></div>
+    <div><h3>Entradas</h3><p>Cada evento: puntuación, entrenamiento, promoción, resolución, configuración.</p></div>
+    <div><h3>Salidas</h3><p>Bitácora inmutable y verificación de integridad.</p></div>
+    <div><h3>Endpoints</h3><p><code>/audit</code>, <code>/audit/verify</code></p></div>
+  </div>
+  <div class="diagram"><pre class="mermaid">
+flowchart LR
+  A[Evento en cualquier módulo] --> B[Calcula hash = hash del registro<br/>+ hash del anterior]
+  B --> C[(audit_log)]
+  C -. UPDATE o DELETE .-> X[Trigger lo bloquea]
+  D([Auditor filtra y revisa]) --> C
+  E([Auditor pide verificar]) --> F[Recalcula la cadena]
+  F --> G{¿Todos los hash cuadran?}
+  G -- sí --> H[Íntegra]
+  G -- no --> I[Señala el primer registro alterado]
+  classDef act fill:#fdeee6,stroke:#eb6834,color:#0f1e33;
+  classDef sys fill:#e6f0fb,stroke:#2a78d6,color:#0f1e33;
+  class D,E act; class A,B,C,X,F,H,I sys;
+  </pre></div>
+</section>
+
+<footer>Elaborado a partir del código de FraudGuard (routers de <code>backend/app</code>, <code>worker.py</code>, <code>services.py</code> y <code>fraudcore</code>), noviembre de 2026.</footer>
+</div>

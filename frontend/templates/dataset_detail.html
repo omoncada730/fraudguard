@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ ds.name }}{% endblock %}
+{% block content %}
+{% set p = ds.profile %}
+<nav class="small mb-2"><a href="{{ url_for('datasets') }}">Datasets</a> / #{{ ds.id }}</nav>
+<h1 class="h3 mb-4">{{ ds.name }}</h1>
+<div class="row g-3 mb-4">
+  {% for label, value in [('Filas', p.rows|num), ('Variables', p.n_features|num), ('Fraudes', p.get('n_fraud')|num),
+                          ('Prevalencia de fraude', p.get('fraud_rate')|pct(3)), ('Duplicados', p.duplicates|num),
+                          ('Columnas con nulos', (p.nulls|length)|num)] %}
+  <div class="col-6 col-md-2"><div class="card kpi p-3 h-100"><div class="label">{{ label }}</div><div class="value">{{ value }}</div></div></div>
+  {% endfor %}
+</div>
+{% if p.get('fraud_rate', 0) < 0.01 %}
+<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle"></i> Clases muy desbalanceadas: la exactitud (accuracy) es engañosa.
+  Evalúe con precisión, exhaustividad, F1, AUC-PR y MCC, y considere remuestreo (aplicado sólo al entrenamiento).</div>
+{% endif %}
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card p-3 h-100">
+    <h2 class="h5">Distribución del monto por clase <span class="small text-body-secondary">(proporción dentro de cada clase)</span></h2>
+    {% if p.amount_hist %}<div class="chart-box"><canvas id="amountHist" aria-label="Histograma de montos por clase"></canvas></div>
+    {% else %}<p class="text-body-secondary">El dataset no tiene columna <code>Amount</code>.</p>{% endif %}
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3 h-100">
+    <h2 class="h5">Entrenar con este dataset</h2>
+    {% if configs %}
+    <form method="post" action="{{ url_for('train') }}" class="mb-3">
+      <input type="hidden" name="dataset_id" value="{{ ds.id }}">
+      <label class="form-label">Modelo definido</label>
+      <div class="input-group">
+        <select class="form-select" name="config_id">{% for c in configs %}<option value="{{ c.id }}">{{ c.name }} · {{ c.algorithm_label }} · {{ c.resampling }}</option>{% endfor %}</select>
+        <button class="btn btn-primary"><i class="bi bi-play-fill"></i> Entrenar</button>
+      </div>
+    </form>
+    {% endif %}
+    <a class="btn btn-primary w-100 mb-2" href="{{ url_for('dataset_analysis', dataset_id=ds.id) }}" onclick="this.classList.add('disabled');this.textContent='Analizando… (puede tardar hasta un minuto)'"><i class="bi bi-clipboard2-pulse"></i> Analizar y recomendar modelos</a>
+    <a class="btn btn-outline-primary w-100 mb-3" href="{{ url_for('model_configs', dataset_id=ds.id) }}"><i class="bi bi-plus-lg"></i> Definir un modelo nuevo</a>
+    <form method="post" action="{{ url_for('dataset_augment', dataset_id=ds.id) }}">
+      <button class="btn btn-outline-secondary w-100"><i class="bi bi-arrow-repeat"></i> Crear versión con retroalimentación (RF-10)</button>
+      <div class="form-text">Agrega las transacciones etiquetadas por lotes y por las resoluciones de analistas.</div>
+    </form>
+    <hr>
+    <dl class="row small mb-0">
+      <dt class="col-5">Archivo</dt><dd class="col-7 text-break">{{ ds.original_filename }}</dd>
+      <dt class="col-5">Objetivo</dt><dd class="col-7"><code>{{ ds.target_column }}</code></dd>
+      <dt class="col-5">SHA-256</dt><dd class="col-7 hash text-break">{{ ds.sha256 }}</dd>
+      <dt class="col-5">Cargado</dt><dd class="col-7">{{ ds.created_at|dt }}</dd>
+    </dl>
+  </div></div>
+  <div class="col-12"><div class="card p-3">
+    <h2 class="h6">Columnas ({{ p.columns|length }})</h2>
+    <p class="mb-0 small">{% for c in p.columns %}<code class="me-2">{{ c }}</code>{% endfor %}</p>
+    {% if p.nulls %}<p class="small mt-2 mb-0">Nulos: {% for k, v in p.nulls.items() %}<code>{{ k }}</code>={{ v }} {% endfor %} (se imputan con la mediana)</p>{% endif %}
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% set p = ds.profile %}
+{% if p.amount_hist %}
+<script>
+const h = {{ p.amount_hist|tojson }};
+const labels = h.edges.map((e, i) => i < h.edges.length - 1 ? `${e}–${h.edges[i+1]}` : `≥${e}`);
+barChart("amountHist", labels, [
+  {label: "Legítimas", data: h.legit, backgroundColor: css("--fg-series-legit")},
+  {label: "Fraudes", data: h.fraud, backgroundColor: css("--fg-series-fraud")}],
+  {plugins: {legend: {position: "top", labels: {color: css("--fg-text-muted"), boxWidth: 12}},
+   tooltip: {callbacks: {label: c => `${c.dataset.label}: ${(c.raw*100).toFixed(1)} %`}}},
+   scales: {x: {title: {display: true, text: "Monto"}, grid: {display: false}, ticks: {color: css("--fg-text-muted")}},
+            y: {ticks: {callback: v => (v*100).toFixed(0) + " %", color: css("--fg-text-muted")}, grid: {color: css("--fg-grid")}}}});
+</script>
+{% endif %}
+{% endblock %}

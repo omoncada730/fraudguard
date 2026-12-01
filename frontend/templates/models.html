@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import metric_cells, ok_icon with context %}
+{% block title %}Comparar modelos{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Comparación de modelos</h1>
+<p class="text-body-secondary mb-4">Métricas sobre el conjunto de prueba intacto (prevalencia real). Criterios de promoción (RNF-02): recall ≥ 0,85 y AUC-PR ≥ 0,80.</p>
+{% if models %}
+<div class="card p-3 mb-4">
+  <div class="table-responsive"><table class="table table-hover mb-0">
+    <thead><tr><th>Versión</th><th>Algoritmo</th><th>Precisión</th><th>Recall</th><th>F1</th><th>AUC-PR</th><th>MCC</th><th>Umbral</th><th>Criterios</th><th>Estado</th></tr></thead>
+    <tbody>{% for m in models %}{% set t = m.metrics.test %}
+      <tr><td><a href="{{ url_for('model_detail', model_id=m.id) }}">{{ m.version }}</a></td><td>{{ m.algorithm_label }}</td>
+        {{ metric_cells(t) }}<td>{{ m.threshold|num(3) }}</td>
+        <td>{{ ok_icon(m.meets_criteria.ok) }}</td>
+        <td>{% if m.is_active %}<span class="badge text-bg-success"><i class="bi bi-broadcast"></i> En producción</span>{% else %}<span class="text-body-secondary small">—</span>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+</div>
+<div class="card p-3">
+  <h2 class="h5">Métricas por modelo</h2>
+  <div class="chart-box"><canvas id="cmp" aria-label="Comparación de métricas por modelo"></canvas></div>
+  <p class="small text-body-secondary mt-2 mb-0">La exactitud (accuracy) no se grafica: con menos de 0,2 % de fraudes no discrimina entre modelos.</p>
+</div>
+{% else %}<div class="card p-4 text-body-secondary">Aún no hay modelos entrenados.</div>{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if models %}
+<script>
+const ms = {{ models|tojson }}.slice(0, 12).reverse();
+const metrics = [["recall", "Recall"], ["auc_pr", "AUC-PR"], ["mcc", "MCC"]];
+const colors = ["#2a78d6", "#eb6834", "#1baf7a"];
+barChart("cmp", ms.map(m => m.version), metrics.map(([k, l], i) => ({label: l, data: ms.map(m => m.metrics.test[k]),
+  backgroundColor: colors[i]})), {scales: {y: {min: 0, max: 1, grid: {color: css("--fg-grid")}, ticks: {color: css("--fg-text-muted")}},
+  x: {grid: {display: false}, ticks: {color: css("--fg-text-muted")}}}});
+</script>
+{% endif %}
+{% endblock %}

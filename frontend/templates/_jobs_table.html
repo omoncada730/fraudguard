@@ -1,0 +1,12 @@
+{% from "_macros.html" import status_badge with context %}
+{% if jobs %}
+<div class="table-responsive"><table class="table table-hover mb-0">
+  <thead><tr><th>#</th><th>Modelo</th><th>Dataset</th><th>Estado</th><th style="min-width:140px">Progreso</th><th>Creado</th><th></th></tr></thead>
+  <tbody>{% for j in jobs %}
+  <tr><td>{{ j.id }}</td><td>{{ j.config_name }} <span class="small text-body-secondary">{{ j.algorithm }}</span></td><td>{{ j.dataset_name }}</td>
+    <td>{{ status_badge(j.status) }}</td>
+    <td><div class="progress" role="progressbar" aria-valuenow="{{ j.progress }}" style="height:8px"><div class="progress-bar {{ 'bg-danger' if j.status=='failed' }}" style="width: {{ j.progress }}%"></div></div></td>
+    <td>{{ j.created_at|dt }}</td>
+    <td>{% if j.model_id %}<a class="btn btn-sm btn-outline-success" href="{{ url_for('model_detail', model_id=j.model_id) }}">Resultados</a>{% else %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('job_detail', job_id=j.id) }}">Log</a>{% endif %}</td></tr>
+  {% endfor %}</tbody></table></div>
+{% else %}<p class="text-body-secondary mb-0">No hay entrenamientos. <a href="{{ url_for('model_configs') }}">Defina y entrene un modelo</a>.</p>{% endif %}

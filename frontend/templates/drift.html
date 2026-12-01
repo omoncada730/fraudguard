@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_badge with context %}
+{% block title %}Deriva{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Monitoreo de deriva y efectividad</h1>
+<p class="text-body-secondary mb-4">Cada micro-lote (≥ 50 transacciones) se compara con la distribución del entrenamiento (PSI y KS por variable),
+  se revisa el patrón de las transacciones de mayor riesgo y, si trae etiquetas, se mide la caída de recall (OE2).</p>
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card p-3">
+    <h2 class="h5">Reportes</h2>
+    {% if reports %}
+    <div class="chart-box sm mb-3"><canvas id="psiTrend" aria-label="PSI de predicciones por lote"></canvas></div>
+    <div class="table-responsive"><table class="table table-sm table-hover mb-0">
+      <thead><tr><th>#</th><th>Lote</th><th>Estado</th><th class="text-end">PSI predicción</th><th class="text-end">Variables con deriva alta</th><th class="text-end">Recall lote</th><th>Fecha</th></tr></thead>
+      <tbody>{% for r in reports %}
+        <tr onclick="location='{{ url_for('drift_detail', report_id=r.id) }}'" style="cursor:pointer"><td>{{ r.id }}</td><td>#{{ r.batch_id }}</td><td>{{ status_badge(r.status) }}</td>
+          <td class="text-end">{{ r.prediction_psi|num(3) }}</td><td class="text-end">{{ r.n_features_high }}</td><td class="text-end">{{ r.recall|num(3) }}</td><td>{{ r.created_at|dt }}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}<p class="text-body-secondary mb-0">Sin reportes. Puntúe un lote CSV en <a href="{{ url_for('score') }}">Puntuar</a>.</p>{% endif %}
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3">
+    <h2 class="h5">Lotes procesados</h2>
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>#</th><th>Origen</th><th>Nombre</th><th class="text-end">Filas</th><th class="text-end">Alertas</th></tr></thead>
+      <tbody>{% for b in batches[:30] %}<tr><td>{{ b.id }}</td><td>{{ b.source }}</td><td class="text-truncate" style="max-width:160px">{{ b.name }}</td><td class="text-end">{{ b.n_rows|num }}</td>
+        <td class="text-end"><a href="{{ url_for('alerts', batch_id=b.id, status='todas') }}">{{ b.n_alerts|num }}</a></td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+{% if reports %}
+<script>
+const rs = {{ reports|tojson }}.slice().reverse();
+new Chart(document.getElementById("psiTrend"), {type: "line",
+  data: {labels: rs.map(r => "lote " + r.batch_id), datasets: [{label: "PSI de predicciones", data: rs.map(r => r.prediction_psi),
+    borderColor: css("--fg-series-legit"), borderWidth: 2, pointRadius: 4, pointHitRadius: 10}]},
+  options: baseOptions({plugins: {legend: {display: false}}})});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Definir modelos{% endblock %}
+{% block content %}
+<h1 class="h3 mb-1">Core de modelos</h1>
+<p class="text-body-secondary mb-4">Defina el algoritmo, sus hiperparámetros, el tratamiento del desbalance y el criterio de umbral. Cada definición queda versionada y es reproducible (semilla).</p>
+<div class="row g-4">
+  <div class="col-lg-7"><div class="card p-4">
+    <form method="post">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Nombre</label><input class="form-control" name="name" required placeholder="p. ej. xgb-smote"></div>
+        <div class="col-md-6"><label class="form-label">Algoritmo</label>
+          <select class="form-select" name="algorithm" id="algorithm" onchange="showParams()">
+            {% for key, m in catalog.models.items() %}<option value="{{ key }}">{{ m.label }} · {{ m.family }}</option>{% endfor %}
+          </select></div>
+        <div class="col-12"><p class="small text-body-secondary mb-0" id="alg-desc"></p></div>
+      </div>
+      <h3 class="h6 mt-4">Hiperparámetros</h3>
+      {% for key, m in catalog.models.items() %}
+      <div class="row g-3 param-group" data-alg="{{ key }}">
+        {% for pname, p in m.params.items() %}
+        <div class="col-md-4">
+          <label class="form-label small mb-1"><code>{{ pname }}</code></label>
+          {% if p.type == 'choice' %}
+            <select class="form-select form-select-sm" name="p_{{ key }}__{{ pname }}">{% for c in p.choices %}<option {{ 'selected' if c == p.default }}>{{ c }}</option>{% endfor %}</select>
+          {% else %}
+            <input class="form-control form-control-sm" name="p_{{ key }}__{{ pname }}" value="{{ p.default }}"
+                   {% if p.type in ('int','float') %}type="number" step="{{ '1' if p.type=='int' else 'any' }}"{% if p.min is defined %} min="{{ p.min }}"{% endif %}{% if p.max is defined %} max="{{ p.max }}"{% endif %}{% endif %}>
+          {% endif %}
+          <div class="form-text">{{ p.help }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <h3 class="h6 mt-4">Desbalance y evaluación</h3>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label small">Remuestreo (sólo entrenamiento)</label>
+          <select class="form-select form-select-sm" name="resampling">{% for k, v in catalog.resampling.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-md-6"><label class="form-label small">Criterio de umbral (en validación)</label>
+          <select class="form-select form-select-sm" name="threshold_strategy">{% for k, v in catalog.threshold_strategies.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3"><label class="form-label small">Recall objetivo</label><input class="form-control form-control-sm" type="number" step="0.01" min="0.1" max="1" name="target_recall" value="0.85"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">% prueba</label><input class="form-control form-control-sm" type="number" step="0.05" min="0.1" max="0.4" name="test_size" value="0.2"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">% validación</label><input class="form-control form-control-sm" type="number" step="0.05" min="0.1" max="0.4" name="val_size" value="0.2"></div>
+        <div class="col-6 col-md-3"><label class="form-label small">Semilla</label><input class="form-control form-control-sm" type="number" name="seed" value="42"></div>
+      </div>
+      <h3 class="h6 mt-4">Entrenar de inmediato (opcional)</h3>
+      <select class="form-select form-select-sm mb-3" name="dataset_id">
+        <option value="">— sólo guardar la definición —</option>
+        {% for d in datasets %}<option value="{{ d.id }}" {{ 'selected' if request.args.get('dataset_id')|int == d.id }}>#{{ d.id }} {{ d.name }} ({{ d.rows|num }} filas)</option>{% endfor %}
+      </select>
+      <button class="btn btn-primary"><i class="bi bi-save"></i> Guardar definición</button>
+    </form>
+  </div></div>
+  <div class="col-lg-5"><div class="card p-3">
+    <h2 class="h5">Modelos definidos</h2>
+    {% if configs %}
+    <div class="table-responsive"><table class="table table-sm mb-0">
+      <thead><tr><th>#</th><th>Nombre</th><th>Algoritmo</th><th>Remuestreo</th></tr></thead>
+      <tbody>{% for c in configs %}<tr title="{{ c.params|tojson }}"><td>{{ c.id }}</td><td>{{ c.name }}</td><td>{{ c.algorithm_label }}</td><td><code>{{ c.resampling }}</code></td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="text-body-secondary mb-0">Sin definiciones aún.</p>{% endif %}
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const CAT = {{ catalog.models|tojson }};
+function showParams() {
+  const alg = document.getElementById("algorithm").value;
+  document.querySelectorAll(".param-group").forEach(g => g.classList.toggle("active", g.dataset.alg === alg));
+  document.getElementById("alg-desc").textContent = CAT[alg].description + (CAT[alg].online ? "" : " (no recomendado para la ruta en línea)");
+}
+showParams();
+</script>
+{% endblock %}

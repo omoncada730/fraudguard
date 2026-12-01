@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Ingreso{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-12 col-sm-8 col-md-5 col-lg-4">
+    <div class="card p-4">
+      <h1 class="h4 mb-1 d-flex align-items-center"><img src="{{ url_for('static', filename='icon.svg') }}" alt="" width="36" height="36" class="me-2">FraudGuard</h1>
+      <p class="text-body-secondary small mb-4">Detección de fraude bancario con IA explicable</p>
+      <form method="post">
+        <div class="mb-3"><label class="form-label">Correo</label><input class="form-control" name="email" type="email" required autofocus></div>
+        <div class="mb-3"><label class="form-label">Contraseña</label><input class="form-control" name="password" type="password" required></div>
+        <div class="mb-3"><label class="form-label">Código de segundo factor <span class="text-body-secondary small">(si está activado)</span></label>
+          <input class="form-control" name="totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+        <button class="btn btn-primary w-100">Ingresar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

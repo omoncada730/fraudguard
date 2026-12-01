@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Auditoría{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <h1 class="h3 mb-0">Bitácora de trazabilidad <span class="text-body-secondary fs-6">({{ data.total|num }})</span></h1>
+  <a class="btn btn-outline-primary btn-sm" href="{{ url_for('audit', verify=1) }}"><i class="bi bi-shield-check"></i> Verificar integridad de la cadena</a>
+</div>
+{% if verify %}
+<div class="alert alert-{{ 'success' if verify.valid else 'danger' }}">
+  {% if verify.valid %}<i class="bi bi-check-circle"></i> Cadena íntegra: {{ verify.entries_checked|num }} entradas verificadas. Último hash <span class="hash">{{ verify.last_hash }}</span>
+  {% else %}<i class="bi bi-x-octagon"></i> Cadena alterada en la entrada #{{ verify.broken_at }}.{% endif %}
+</div>
+{% endif %}
+<p class="small text-body-secondary">Registro append-only (RF-07): la base de datos rechaza modificaciones y eliminaciones mediante triggers, y cada entrada incluye el hash SHA-256 de la anterior.</p>
+<form class="mb-3 d-flex gap-2" method="get" style="max-width:420px">
+  <select class="form-select form-select-sm" name="action"><option value="">Todas las acciones</option>
+    {% for a in ['login','login_failed','dataset_uploaded','model_config_created','training_requested','model_trained','training_failed','model_promoted','model_promoted_override','score','alert_resolved','user_created','user_toggled','totp_enabled'] %}
+    <option {{ 'selected' if request.args.get('action')==a }}>{{ a }}</option>{% endfor %}</select>
+  <button class="btn btn-sm btn-primary">Filtrar</button>
+</form>
+<div class="card p-3">
+  <div class="table-responsive"><table class="table table-sm mb-0">
+    <thead><tr><th>#</th><th>Fecha</th><th>Actor</th><th>Acción</th><th>Entidad</th><th>Detalle</th><th>Hash</th></tr></thead>
+    <tbody>{% for e in data["items"] %}
+      <tr><td>{{ e.id }}</td><td class="text-nowrap">{{ e.ts|dt }}</td><td>{{ e.actor }}</td><td><code>{{ e.action }}</code></td><td>{{ e.entity }} {{ e.entity_id or '' }}</td>
+        <td><details><summary class="small">ver</summary><pre class="json mb-0">{{ e.payload|tojson_pretty }}</pre></details></td>
+        <td class="hash" title="anterior: {{ e.prev_hash }}">{{ e.hash[:16] }}…</td></tr>
+    {% endfor %}</tbody></table></div>
+  <div class="d-flex justify-content-between mt-3">
+    {% if page > 1 %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('audit', page=page-1, action=request.args.get('action','')) }}">← Más recientes</a>{% else %}<span></span>{% endif %}
+    {% if page * 50 < data.total %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('audit', page=page+1, action=request.args.get('action','')) }}">Más antiguas →</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

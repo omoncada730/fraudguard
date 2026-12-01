@@ -1,0 +1,9 @@
+{% from "_macros.html" import status_badge with context %}
+<div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
+  <div>{{ status_badge(job.status) }} <span class="text-body-secondary small ms-2">Dataset: {{ job.dataset_name }} · Algoritmo: {{ job.algorithm }}</span></div>
+  {% if job.model_id %}<a class="btn btn-success btn-sm" href="{{ url_for('model_detail', model_id=job.model_id) }}"><i class="bi bi-graph-up"></i> Ver resultados y métricas</a>{% endif %}
+</div>
+<div class="progress mb-3" style="height:10px"><div class="progress-bar {{ 'progress-bar-striped progress-bar-animated' if job.status=='running' }} {{ 'bg-danger' if job.status=='failed' }}" style="width: {{ job.progress }}%"></div></div>
+{% if job.error %}<div class="alert alert-danger small">{{ job.error }}</div>{% endif %}
+<div class="log-box">{{ job.log }}</div>
+{% if job.status == 'queued' %}<p class="small text-body-secondary mt-2 mb-0">Si permanece en cola, verifique que el worker esté corriendo (<code>python -m backend.app.worker</code>).</p>{% endif %}

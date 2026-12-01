@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- FraudGuard: escudo (protección) con verificación y punto naranja de alerta -->
+  <path d="M32 3 L55 11 V29 C55 44.5 45.5 55 32 61 C18.5 55 9 44.5 9 29 V11 Z" fill="#2a78d6"/>
+  <path d="M20 32.5 L28.5 41 L44 24.5" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="50" cy="13" r="9.5" fill="#eb6834" stroke="#ffffff" stroke-width="3"/>
+</svg>

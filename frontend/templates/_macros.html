@@ -1,0 +1,24 @@
+{% macro status_badge(s) -%}
+  {%- set map = {
+    'pendiente': ('warning', 'hourglass-split'), 'en_revision': ('info', 'search'),
+    'fraude_confirmado': ('danger', 'exclamation-octagon'), 'falso_positivo': ('success', 'check-circle'),
+    'queued': ('secondary', 'clock'), 'running': ('primary', 'arrow-repeat'), 'done': ('success', 'check-circle'),
+    'failed': ('danger', 'x-octagon'), 'estable': ('success', 'check-circle'), 'advertencia': ('warning', 'exclamation-triangle'),
+    'critico': ('danger', 'exclamation-octagon') } -%}
+  {%- set c = map.get(s, ('secondary', 'circle')) -%}
+  <span class="badge text-bg-{{ c[0] }}"><i class="bi bi-{{ c[1] }}"></i> {{ STATUS.get(s, s) }}</span>
+{%- endmacro %}
+
+{% macro level_badge(l) -%}
+  {%- set c = {'crítica': 'danger', 'alta': 'warning', 'media': 'info', 'baja': 'secondary'}.get(l, 'secondary') -%}
+  <span class="badge text-bg-{{ c }}">{{ l|capitalize }}</span>
+{%- endmacro %}
+
+{% macro metric_cells(t) -%}
+  <td>{{ t.precision|num }}</td><td>{{ t.recall|num }}</td><td>{{ t.f1|num }}</td>
+  <td class="fw-semibold">{{ t.auc_pr|num }}</td><td>{{ t.mcc|num }}</td>
+{%- endmacro %}
+
+{% macro ok_icon(v) -%}
+  {% if v %}<i class="bi bi-check-circle-fill text-success" title="Cumple"></i>{% else %}<i class="bi bi-x-circle-fill text-danger" title="No cumple"></i>{% endif %}
+{%- endmacro %}
