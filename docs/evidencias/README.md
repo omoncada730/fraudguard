@@ -6,7 +6,7 @@ producción importado con `scripts/import_model.py`, sin usar la base de datos d
 
 | Archivo | Qué verifica | Resultado |
 |---|---|---|
-| `pruebas_automatizadas_2026-12-01.txt` | Las 25 pruebas automatizadas (`python -m pytest -v`): núcleo de ML, API de extremo a extremo y análisis previo (casos CP-01 a CP-13 del informe) | 25 de 25 aprobadas |
+| `pruebas_automatizadas_2026-12-01.txt` | Las 26 pruebas automatizadas (`python -m pytest -v`) sobre el repositorio recién clonado: núcleo de ML, API de extremo a extremo, explicación a demanda y análisis previo (casos CP-01 a CP-13 y CP-15 del informe) | 26 de 26 aprobadas |
 | `latencia_rnf01_2026-12-01.txt` | RNF-01: latencia de la puntuación en línea, 300 solicitudes de extremo a extremo con registro en BD y SHAP | P95 de 57 ms en secuencia y 263 ms con 4 solicitudes concurrentes (criterio ≤ 300 ms): cumple |
 | `flujo_extremo_a_extremo_2026-12-01.txt` | Flujo funcional con el modelo en producción: puntuación individual con explicación SHAP, lote de 1.000 transacciones, cola de alertas, resolución, indicadores, integridad de la bitácora y rechazo sin token | Todos los pasos según lo esperado |
 | `../../models/hb2-d1-xgb-hibrido-recall85-v1.json` | RNF-02: métricas del modelo en el conjunto de prueba intacto y validación temporal en agosto y septiembre de 2018 | Exhaustividad 0,863 y AUC-PR 0,901 en prueba; 0,856 y 0,864 de exhaustividad en los meses no vistos |

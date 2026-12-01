@@ -1,11 +1,12 @@
-Ejecución de las pruebas automatizadas — 2026-12-01 12:35
-Instalación limpia clonada desde https://github.com/omoncada730/fraudguard · comando: python -m pytest -v
-Python 3.13.9 � Windows 11 � scikit-learn 1.9.1 � XGBoost 3.4.1 � SHAP 0.54.1 � FastAPI 0.162.2
+Ejecución de las pruebas automatizadas — 2026-12-01 16:05
+Repositorio clonado desde https://github.com/omoncada730/fraudguard (commit 112906a), base de datos temporal nueva · comando: python -m pytest -v
+Python 3.13.9 · Windows 11 · scikit-learn 1.9.1 · XGBoost 3.4.1 · SHAP 0.54.1 · FastAPI 0.162.2
 
 tests/test_api.py::test_auth_required PASSED
 tests/test_api.py::test_full_flow PASSED
 tests/test_api.py::test_batch_is_saved_in_chunks PASSED
 tests/test_api.py::test_audit_log_is_immutable PASSED
+tests/test_api.py::test_batch_alert_explained_on_demand PASSED
 tests/test_core.py::test_schema_rejects_missing_target PASSED
 tests/test_core.py::test_resampling_only_touches_train[none] PASSED
 tests/test_core.py::test_resampling_only_touches_train[smote] PASSED
@@ -27,4 +28,4 @@ tests/test_precheck.py::test_flags_leak_ids_time_and_constants PASSED
 tests/test_precheck.py::test_clean_dataset_recommends_models PASSED
 tests/test_precheck.py::test_no_signal_is_reported PASSED
 tests/test_precheck.py::test_api_analyze_and_create_clean_dataset PASSED
-============================= 25 passed in 17.80s =============================
+======================= 26 passed, 1 warning in 23.00s ========================
