@@ -113,3 +113,27 @@ def test_audit_log_is_immutable(client):
     with engine.begin() as conn:
         with pytest.raises(DatabaseError):
             conn.execute(text("DELETE FROM audit_log"))
+
+
+def test_batch_alert_explained_on_demand(client, sample_df, monkeypatch):
+    """OE4: las alertas de lote que quedan fuera del tope de explicaciones se explican al abrirlas,
+    sin modificar la puntuación registrada (inmutable)."""
+    from backend.app.config import settings as cfg
+    monkeypatch.setattr(cfg, "MAX_BATCH_EXPLANATIONS", 0)
+    lote = sample_df[sample_df["Class"] == 1].head(20)
+    r = client.post("/api/v1/score/batch", files={"file": ("lote.csv", _csv(lote), "text/csv")})
+    assert r.status_code == 200, r.text
+    b = r.json()
+    assert b["alerts"] >= 1
+    item = client.get("/api/v1/alerts", params={"batch_id": b["batch_id"]}).json()["items"][0]
+    assert item["top_feature"] is None  # aún sin explicación
+    detail = client.get(f"/api/v1/alerts/{item['id']}").json()
+    assert len(detail["explanation"]) == 5
+    again = client.get(f"/api/v1/alerts/{item['id']}").json()
+    assert again["explanation"] == detail["explanation"]  # se guarda y no se recalcula
+    with engine.connect() as conn:
+        sid = conn.execute(text("SELECT score_id FROM alerts WHERE id = :a"), {"a": item["id"]}).scalar()
+        assert conn.execute(text("SELECT explanation FROM scores WHERE id = :s"), {"s": sid}).scalar() in (None, "null")
+        n = conn.execute(text("SELECT COUNT(*) FROM audit_log WHERE action = 'explanation_computed' "
+                              "AND entity_id = :s"), {"s": str(sid)}).scalar()
+    assert n == 1

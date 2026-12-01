@@ -330,7 +330,8 @@ instalación limpia, 1-12-2026) están en [`docs/evidencias/`](docs/evidencias/R
   modelos y lotes repetidos); la cola ordena por probabilidad sin distinguir el modelo que las generó.
 - Con más de un millón de puntuaciones el tablero tarda varios segundos en cargar: los indicadores se calculan en
   cada visita sobre toda la tabla (conviene precalcularlos o usar índices adicionales).
-- Los lotes se procesan en una sola solicitud; SHAP se calcula para las 500 alertas de mayor prioridad (`FG_MAX_BATCH_EXPLANATIONS`).
+- Los lotes se procesan en una sola solicitud; SHAP se calcula al puntuar para las 500 alertas de mayor prioridad (`FG_MAX_BATCH_EXPLANATIONS`); las demás se
+  explican a demanda la primera vez que se abren, y la explicación se guarda en `score_explanations` y en la bitácora.
 - `data/samples/sample_creditcard.csv`, `batch_normal.csv` y `batch_drift.csv` son sintéticos (sólo para demostración);
   `handbook_muestra_1000.csv` (1.000 transacciones de agosto de 2018, 30 fraudes) y `transaccion_prueba_fraude.*` provienen del
   lote Handbook y sirven para probar el modelo en producción; los modelos `logreg-base`, `xgb-smote` e `iforest` y la

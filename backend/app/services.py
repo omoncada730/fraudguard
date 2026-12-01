@@ -16,7 +16,7 @@ from fraudcore.scoring import Scorer, load_artifact, priority_level
 
 from .audit import write_audit
 from .config import settings
-from .models_db import Alert, Batch, DriftReport, Score, TrainedModel, Transaction
+from .models_db import Alert, Batch, DriftReport, Score, ScoreExplanation, TrainedModel, Transaction
 
 
 INSERT_CHUNK = 20_000  # filas por transacción de escritura al guardar un lote
@@ -46,6 +46,31 @@ def active_model(s: Session) -> TrainedModel:
     if not m:
         raise HTTPException(409, "No hay un modelo activo. Entrene y promueva un modelo primero.")
     return m
+
+
+def explanation_for(s: Session, score: Score, actor: str | None = None) -> list | None:
+    """Explicación SHAP de una puntuación. Si se guardó al puntuar, se devuelve esa; si no (alertas de lote
+    fuera del tope MAX_BATCH_EXPLANATIONS), se calcula a demanda con el mismo modelo y la misma transacción,
+    se guarda en score_explanations y queda en la bitácora. Devuelve None si el artefacto ya no existe."""
+    if score.explanation:
+        return score.explanation
+    stored = s.get(ScoreExplanation, score.id)
+    if stored:
+        return stored.explanation
+    if actor is None:
+        return None
+    model = s.get(TrainedModel, score.model_id)
+    try:
+        scorer = cache.get(model)
+        result = scorer.score(pd.DataFrame([score.transaction.payload]), explain=True)
+    except (OSError, SchemaError, AttributeError):
+        return None
+    expl = result["explanations"][0]
+    s.add(ScoreExplanation(score_id=score.id, explanation=expl))
+    write_audit(s, actor, "explanation_computed", "score", score.id,
+                {"model_id": score.model_id, "transaction_id": score.transaction_id, "on_demand": True})
+    s.commit()
+    return expl
 
 
 def _clean_payload(row: dict) -> dict:

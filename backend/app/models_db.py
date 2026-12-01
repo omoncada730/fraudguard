@@ -136,6 +136,15 @@ class Score(Base):
     transaction = relationship("Transaction")
 
 
+class ScoreExplanation(Base):
+    """Explicación SHAP calculada a demanda para una puntuación de lote que no la recibió al puntuarse
+    (tope MAX_BATCH_EXPLANATIONS). Va en tabla aparte porque las puntuaciones son inmutables (RF-07)."""
+    __tablename__ = "score_explanations"
+    score_id: Mapped[int] = mapped_column(ForeignKey("scores.id"), primary_key=True)
+    explanation: Mapped[list] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class Alert(Base):
     __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(primary_key=True)

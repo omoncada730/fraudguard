@@ -11,7 +11,7 @@ from ..audit import write_audit
 from ..db import get_session
 from ..models_db import Alert, Score, TrainedModel, Transaction, User
 from ..security import CAN_RESOLVE, get_current_user, require_roles
-from ..services import utcnow
+from ..services import explanation_for, utcnow
 
 router = APIRouter(prefix="/alerts", tags=["alertas"])
 
@@ -21,17 +21,18 @@ class ResolveIn(BaseModel):
     notes: str = ""
 
 
-def alert_out(a: Alert, full: bool = False) -> dict:
+def alert_out(a: Alert, full: bool = False, s: Session | None = None, actor: str | None = None) -> dict:
     sc: Score = a.score
     tx: Transaction = sc.transaction
+    expl = explanation_for(s, sc, actor) if s is not None else sc.explanation
     out = {"id": a.id, "priority": round(a.priority, 6), "level": a.level, "status": a.status,
            "probability": sc.probability, "threshold": sc.threshold, "model_id": sc.model_id,
            "transaction_id": tx.id, "external_id": tx.external_id, "batch_id": tx.batch_id,
            "amount": tx.payload.get("Amount"), "created_at": a.created_at, "resolved_at": a.resolved_at,
            "analyst_id": a.analyst_id, "notes": a.notes,
-           "top_feature": (sc.explanation or [{}])[0].get("feature") if sc.explanation else None}
+           "top_feature": expl[0].get("feature") if expl else None}
     if full:
-        out |= {"explanation": sc.explanation, "transaction": tx.payload, "true_label": tx.label,
+        out |= {"explanation": expl, "transaction": tx.payload, "true_label": tx.label,
                 "latency_ms": sc.latency_ms}
     return out
 
@@ -51,15 +52,15 @@ def list_alerts(status: str | None = None, level: str | None = None, min_prob: f
         q = q.filter(Transaction.batch_id == batch_id)
     total = q.count()
     rows = q.order_by(Alert.priority.desc(), Alert.id.desc()).offset(offset).limit(min(limit, 500)).all()
-    return {"total": total, "items": [alert_out(a) for a in rows]}
+    return {"total": total, "items": [alert_out(a, s=s) for a in rows]}
 
 
 @router.get("/{alert_id}")
-def get_alert(alert_id: int, _: User = Depends(get_current_user), s: Session = Depends(get_session)):
+def get_alert(alert_id: int, user: User = Depends(get_current_user), s: Session = Depends(get_session)):
     a = s.get(Alert, alert_id)
     if not a:
         raise HTTPException(404, "Alerta no encontrada")
-    out = alert_out(a, full=True)
+    out = alert_out(a, full=True, s=s, actor=user.email)  # calcula SHAP a demanda si falta (OE4)
     m = s.get(TrainedModel, a.score.model_id)
     out["model_version"] = m.version if m else None
     return out
@@ -82,6 +83,6 @@ def resolve(alert_id: int, data: ResolveIn, user: User = Depends(require_roles(*
     write_audit(s, user.email, "alert_resolved", "alert", a.id,
                 {"previous_status": previous, "status": data.status, "notes": data.notes,
                  "transaction_id": tx.id, "probability": a.score.probability, "model_id": a.score.model_id,
-                 "threshold": a.score.threshold, "explanation": a.score.explanation})
+                 "threshold": a.score.threshold, "explanation": explanation_for(s, a.score)})
     s.commit()
-    return alert_out(a, full=True)
+    return alert_out(a, full=True, s=s)
