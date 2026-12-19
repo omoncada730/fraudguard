@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>FraudGuard · Modelo de casos de uso (UML)</title>
+<style>
+  @page { size: A4 landscape; margin: 11mm 12mm 12mm; }
+  :root { --ink:#1d2b44; --muted:#52627a; --line:#d5dde8; --soft:#f2f6fb; --acc:#1f5fa8; --ext:#a4501b; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:#fff; color:var(--ink); font: 12.5px/1.45 Inter, "Segoe UI", Arial, sans-serif; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 6px; }
+  section { break-before: page; }
+  section.first { break-before: auto; }
+  h1 { font-size: 26px; margin: 4px 0 4px; letter-spacing: -.01em; }
+  h2 { font-size: 18px; margin: 0 0 4px; }
+  h3 { font-size: 14px; margin: 14px 0 6px; }
+  .kicker { color: var(--acc); font-weight: 700; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+  .lead { color: var(--muted); max-width: 980px; margin: 0 0 10px; }
+  .diagram { border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: #fff; break-inside: avoid; }
+  .diagram svg { display: block; }
+  section.sub .diagram svg { max-height: 112mm; width: auto; max-width: 100%; margin: 0 auto; }
+  section.tight .diagram svg { max-height: 100mm; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 11.5px; break-inside: auto; }
+  th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 700; }
+  tr { break-inside: avoid; }
+  td.id { white-space: nowrap; font-weight: 700; color: var(--acc); }
+  code { font: 11px Consolas, monospace; background: var(--soft); padding: 0 3px; border-radius: 3px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 8px 0 4px; color: var(--muted); font-size: 11.5px; }
+  .legend b { color: var(--ink); }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .spec { border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; break-inside: avoid; margin-bottom: 12px; }
+  .spec h3 { margin: 0 0 6px; }
+  .spec dl { display: grid; grid-template-columns: 118px 1fr; gap: 3px 10px; margin: 0; }
+  .spec dt { color: var(--muted); font-weight: 600; }
+  .spec dd { margin: 0; }
+  .spec ol { margin: 0; padding-left: 18px; }
+  .yes { color: #1e7a3a; font-weight: 700; text-align: center; }
+  .no  { color: #b3bccb; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<section class="first" id="actores">
+  <div class="kicker">FraudGuard · Vista de escenarios (+1) del modelo 4+1</div>
+  <h1>Modelo de casos de uso UML</h1>
+  <p class="lead">Este modelo describe qué hace FraudGuard desde el punto de vista de quien lo usa. Contiene 34 casos de uso agrupados en 5 subsistemas y 7 actores. Cada caso de uso corresponde a un endpoint real de la API (<code>backend/app/routers</code>) y está restringido por los roles definidos en <code>security.py</code>.</p>
+  <h2>1. Actores y jerarquía de roles</h2>
+  <div class="diagram" data-d="actores"></div>
+</section>
+
+<section id="actores2">
+  <h2>1.1 Descripción de actores y permisos</h2>
+  <p class="lead">La generalización indica herencia de permisos: el Jefe de riesgo puede hacer todo lo que hacen el Analista y el Auditor, y el Administrador todo lo del Jefe de riesgo. «Usuario autenticado» es un actor abstracto (en cursiva) que reúne lo que comparte cualquier cuenta activa.</p>
+  <table>
+    <tr><th>Actor</th><th>Tipo</th><th>Descripción</th><th>Rol en <code>security.py</code></th></tr>
+    <tr><td><b>Usuario autenticado</b></td><td>Abstracto</td><td>Cualquier persona con cuenta activa y sesión JWT válida.</td><td><code>get_current_user</code></td></tr>
+    <tr><td><b>Analista de fraude</b></td><td>Humano</td><td>Evalúa transacciones y lotes, atiende la cola de alertas y las resuelve.</td><td><code>analista</code> ∈ CAN_SCORE, CAN_RESOLVE</td></tr>
+    <tr><td><b>Auditor</b></td><td>Humano</td><td>Revisa la bitácora inmutable y verifica su cadena de hash.</td><td><code>auditor</code> ∈ CAN_AUDIT</td></tr>
+    <tr><td><b>Jefe de riesgo</b></td><td>Humano</td><td>Gestiona datasets, define y entrena modelos, compara y promueve versiones.</td><td><code>jefe_riesgo</code> ∈ CAN_TRAIN, CAN_SCORE, CAN_RESOLVE, CAN_AUDIT</td></tr>
+    <tr><td><b>Administrador</b></td><td>Humano</td><td>Gestiona usuarios y puede forzar una promoción con justificación.</td><td><code>admin</code> (todos los permisos)</td></tr>
+    <tr><td><b>Sistema transaccional</b></td><td>Sistema externo</td><td>Core bancario o pasarela que envía micro-lotes de transacciones por la API.</td><td>Cuenta de servicio con rol en CAN_SCORE</td></tr>
+    <tr><td><b>Worker de entrenamiento</b></td><td>Sistema</td><td>Proceso independiente que consume la cola <code>training_jobs</code> y entrena modelos.</td><td>Actor «worker» en la bitácora</td></tr>
+  </table>
+  <h3>Matriz actor × subsistema</h3>
+  <table>
+    <tr><th>Actor</th><th>Acceso y usuarios</th><th>Gestión de datos</th><th>Modelado</th><th>Evaluación y alertas</th><th>Monitoreo y auditoría</th></tr>
+    <tr><td>Usuario autenticado</td><td class="yes">CU-01..03</td><td class="yes">CU-12</td><td class="no">—</td><td class="no">—</td><td class="yes">CU-31, 32</td></tr>
+    <tr><td>Analista de fraude</td><td class="yes">hereda</td><td class="yes">hereda</td><td class="no">—</td><td class="yes">CU-21, 22, 28–30</td><td class="yes">hereda</td></tr>
+    <tr><td>Auditor</td><td class="yes">hereda</td><td class="yes">hereda</td><td class="no">—</td><td class="no">—</td><td class="yes">CU-33, 34</td></tr>
+    <tr><td>Jefe de riesgo</td><td class="yes">hereda</td><td class="yes">CU-07, 09, 11</td><td class="yes">CU-13, 15, 18, 19</td><td class="yes">hereda</td><td class="yes">hereda</td></tr>
+    <tr><td>Administrador</td><td class="yes">CU-04, 05</td><td class="yes">hereda</td><td class="yes">CU-20</td><td class="yes">hereda</td><td class="yes">hereda</td></tr>
+    <tr><td>Sistema transaccional</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">CU-23</td><td class="no">—</td></tr>
+    <tr><td>Worker de entrenamiento</td><td class="no">—</td><td class="no">—</td><td class="yes">CU-16</td><td class="no">—</td><td class="no">—</td></tr>
+  </table>
+</section>
+
+<section id="general">
+  <h2>2. Diagrama general por subsistemas</h2>
+  <p class="lead">Vista de contexto: cada actor se asocia con los subsistemas que usa directamente. Los diagramas 3 a 7 detallan cada subsistema.</p>
+  <div class="diagram" data-d="general"></div>
+</section>
+
+<section id="acceso" class="sub">
+  <h2>3. Subsistema Acceso y usuarios</h2>
+  <div class="diagram" data-d="acceso"></div>
+  <table>
+    <tr><th>ID</th><th>Caso de uso</th><th>Actor</th><th>Endpoint</th><th>Req.</th></tr>
+    <tr><td class="id">CU-01</td><td>Iniciar sesión</td><td>Usuario autenticado</td><td><code>POST /auth/login</code></td><td>RF-08</td></tr>
+    <tr><td class="id">CU-02</td><td>Verificar código TOTP (extiende CU-01 si la cuenta tiene 2FA)</td><td>—</td><td><code>POST /auth/login</code> (campo <code>totp</code>)</td><td>RF-08, RNF-04</td></tr>
+    <tr><td class="id">CU-03</td><td>Configurar segundo factor (2FA)</td><td>Usuario autenticado</td><td><code>POST /auth/totp/setup</code>, <code>/auth/totp/enable</code></td><td>RF-08</td></tr>
+    <tr><td class="id">CU-04</td><td>Crear usuario</td><td>Administrador</td><td><code>POST /users</code></td><td>RF-08</td></tr>
+    <tr><td class="id">CU-05</td><td>Activar o desactivar usuario</td><td>Administrador</td><td><code>POST /users/{id}/toggle</code></td><td>RF-08</td></tr>
+    <tr><td class="id">CU-06</td><td>Registrar evento en bitácora (incluido)</td><td>—</td><td><code>audit.write_audit</code></td><td>RF-07</td></tr>
+  </table>
+</section>
+
+<section id="datos" class="sub">
+  <h2>4. Subsistema Gestión de datos</h2>
+  <div class="diagram" data-d="datos"></div>
+  <table>
+    <tr><th>ID</th><th>Caso de uso</th><th>Actor</th><th>Endpoint</th><th>Req.</th></tr>
+    <tr><td class="id">CU-07</td><td>Subir dataset</td><td>Jefe de riesgo</td><td><code>POST /datasets</code></td><td>RF-01</td></tr>
+    <tr><td class="id">CU-08</td><td>Validar esquema y perfilar (incluido)</td><td>—</td><td><code>fraudcore.schema</code>, perfil</td><td>RF-01, RF-02</td></tr>
+    <tr><td class="id">CU-09</td><td>Analizar CSV antes de registrarlo</td><td>Jefe de riesgo</td><td><code>POST /datasets/analyze</code>, <code>GET /datasets/analysis/{token}</code></td><td>RF-01</td></tr>
+    <tr><td class="id">CU-10</td><td>Registrar dataset desde el análisis (extiende CU-09)</td><td>—</td><td><code>POST /datasets/from-analysis</code></td><td>RF-01</td></tr>
+    <tr><td class="id">CU-11</td><td>Ampliar dataset con retroalimentación</td><td>Jefe de riesgo</td><td><code>POST /datasets/{id}/augment-with-feedback</code></td><td>RF-10</td></tr>
+    <tr><td class="id">CU-12</td><td>Consultar datasets y muestra</td><td>Usuario autenticado</td><td><code>GET /datasets</code>, <code>/{id}</code>, <code>/{id}/sample</code></td><td>RF-01</td></tr>
+  </table>
+</section>
+
+<section id="modelado" class="sub tight">
+  <h2>5. Subsistema Modelado</h2>
+  <div class="diagram" data-d="modelado"></div>
+  <table>
+    <tr><th>ID</th><th>Caso de uso</th><th>Actor</th><th>Endpoint</th><th>Req.</th></tr>
+    <tr><td class="id">CU-13</td><td>Definir configuración de modelo</td><td>Jefe de riesgo</td><td><code>POST /model-configs</code></td><td>OE3</td></tr>
+    <tr><td class="id">CU-14</td><td>Consultar catálogo de algoritmos (incluido)</td><td>—</td><td><code>GET /models/catalog</code></td><td>OE3</td></tr>
+    <tr><td class="id">CU-15</td><td>Solicitar entrenamiento</td><td>Jefe de riesgo</td><td><code>POST /training-jobs</code></td><td>RF-10</td></tr>
+    <tr><td class="id">CU-16</td><td>Ejecutar entrenamiento</td><td>Worker</td><td><code>backend/app/worker.py</code></td><td>RNF-06, RNF-07</td></tr>
+    <tr><td class="id">CU-17</td><td>Evaluar en test y fijar umbral (incluido)</td><td>—</td><td><code>fraudcore.training</code>, <code>evaluation</code></td><td>OE3, RNF-02</td></tr>
+    <tr><td class="id">CU-18</td><td>Comparar modelos entrenados</td><td>Jefe de riesgo</td><td><code>GET /trained-models</code></td><td>RF-09</td></tr>
+    <tr><td class="id">CU-19</td><td>Promover modelo a activo</td><td>Jefe de riesgo</td><td><code>POST /trained-models/{id}/promote</code></td><td>RF-10</td></tr>
+    <tr><td class="id">CU-20</td><td>Forzar promoción con justificación (extiende CU-19)</td><td>Administrador</td><td>ídem, <code>force=true</code>, motivo ≥ 10 car.</td><td>RF-10, RF-07</td></tr>
+  </table>
+</section>
+
+<section id="evaluacion">
+  <h2>6. Subsistema Evaluación y alertas</h2>
+  <div class="diagram" data-d="evaluacion"></div>
+</section>
+
+<section id="evaluacion2">
+  <h2>6.1 Casos de uso de evaluación y alertas</h2>
+  <table>
+    <tr><th>ID</th><th>Caso de uso</th><th>Actor</th><th>Endpoint</th><th>Req.</th></tr>
+    <tr><td class="id">CU-21</td><td>Evaluar transacción individual</td><td>Analista</td><td><code>POST /score</code></td><td>RF-01, RF-03</td></tr>
+    <tr><td class="id">CU-22</td><td>Evaluar lote CSV</td><td>Analista</td><td><code>POST /score/batch</code></td><td>RF-01, RF-03</td></tr>
+    <tr><td class="id">CU-23</td><td>Ingerir micro-lote</td><td>Sistema transaccional</td><td><code>POST /ingest/micro-batch</code></td><td>RF-01 (OE1)</td></tr>
+    <tr><td class="id">CU-24</td><td>Puntuar transacción (incluido)</td><td>—</td><td><code>services.score_frame</code></td><td>RF-03, RNF-01</td></tr>
+    <tr><td class="id">CU-25</td><td>Generar alerta priorizada (extiende CU-24 si p ≥ umbral)</td><td>—</td><td>tabla <code>alerts</code></td><td>RF-04</td></tr>
+    <tr><td class="id">CU-26</td><td>Explicar con SHAP (extiende CU-24 en alertas prioritarias)</td><td>—</td><td><code>fraudcore.explain</code></td><td>RF-05 (OE4)</td></tr>
+    <tr><td class="id">CU-27</td><td>Calcular deriva PSI / KS (extiende CU-22 y CU-23 con ≥ 50 filas)</td><td>—</td><td><code>fraudcore.drift</code></td><td>OE2</td></tr>
+    <tr><td class="id">CU-28</td><td>Consultar cola de alertas</td><td>Analista</td><td><code>GET /alerts</code></td><td>RF-06</td></tr>
+    <tr><td class="id">CU-29</td><td>Revisar detalle de alerta (con explicación SHAP)</td><td>Analista</td><td><code>GET /alerts/{id}</code></td><td>RF-05, RF-06</td></tr>
+    <tr><td class="id">CU-30</td><td>Resolver alerta</td><td>Analista</td><td><code>POST /alerts/{id}/resolve</code></td><td>RF-06, RF-10</td></tr>
+  </table>
+  <div class="legend"><span><b>Prioridad</b> de la alerta: crítica ≥ 0,9 · alta ≥ 0,7 · media ≥ 0,5 · baja &lt; 0,5 (sobre el umbral del modelo).</span>
+  <span><b>Retroalimentación:</b> resolver como fraude o falso positivo etiqueta la transacción (insumo de CU-11).</span></div>
+</section>
+
+<section id="monitoreo" class="sub">
+  <h2>7. Subsistema Monitoreo y auditoría</h2>
+  <div class="diagram" data-d="monitoreo"></div>
+  <table>
+    <tr><th>ID</th><th>Caso de uso</th><th>Actor</th><th>Endpoint</th><th>Req.</th></tr>
+    <tr><td class="id">CU-31</td><td>Consultar tablero de indicadores</td><td>Usuario autenticado</td><td><code>GET /metrics/overview</code>, <code>/batches</code></td><td>RF-09</td></tr>
+    <tr><td class="id">CU-32</td><td>Revisar informes de deriva</td><td>Usuario autenticado</td><td><code>GET /drift-reports</code>, <code>/{id}</code></td><td>OE2</td></tr>
+    <tr><td class="id">CU-33</td><td>Consultar bitácora</td><td>Auditor</td><td><code>GET /audit</code></td><td>RF-07</td></tr>
+    <tr><td class="id">CU-34</td><td>Verificar integridad de la bitácora (cadena de hash)</td><td>Auditor</td><td><code>GET /audit/verify</code></td><td>RF-07</td></tr>
+  </table>
+</section>
+
+<section id="specs1">
+  <h2>8. Especificación de los casos de uso principales</h2>
+  <div class="grid2">
+    <div class="spec"><h3>CU-01 · Iniciar sesión</h3><dl>
+      <dt>Actor</dt><dd>Usuario autenticado</dd>
+      <dt>Precondición</dt><dd>La cuenta existe y está activa.</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El usuario ingresa correo y contraseña.</li><li>El sistema verifica la contraseña.</li><li>Si la cuenta tiene 2FA, se ejecuta CU-02 (código TOTP).</li><li>El sistema emite un token JWT y registra «login» en la bitácora (CU-06).</li></ol></dd>
+      <dt>Alternativos</dt><dd>2a. Credenciales inválidas: responde 401 y registra «login_failed». 3a. Falta el código o es inválido: 401 «totp_required».</dd>
+      <dt>Postcondición</dt><dd>Sesión con rol y permisos del usuario.</dd></dl></div>
+
+    <div class="spec"><h3>CU-07 · Subir dataset</h3><dl>
+      <dt>Actor</dt><dd>Jefe de riesgo (o Administrador)</dd>
+      <dt>Precondición</dt><dd>Sesión con rol en CAN_TRAIN; archivo CSV con columna objetivo.</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El actor elige el CSV, el nombre y la columna objetivo.</li><li>El sistema guarda el archivo y ejecuta CU-08: valida columnas y calcula el perfil (filas, % de fraude, nulos).</li><li>Registra «dataset_uploaded» en la bitácora.</li><li>Muestra el perfil y el desbalance.</li></ol></dd>
+      <dt>Alternativos</dt><dd>2a. Archivo no CSV, ilegible o con esquema inválido: error 422 con el detalle, sin registrar el dataset.</dd>
+      <dt>Postcondición</dt><dd>Dataset disponible para configurar entrenamientos.</dd></dl></div>
+
+    <div class="spec"><h3>CU-15 / CU-16 · Solicitar y ejecutar entrenamiento</h3><dl>
+      <dt>Actores</dt><dd>Jefe de riesgo (CU-15), Worker de entrenamiento (CU-16)</dd>
+      <dt>Precondición</dt><dd>Existen un dataset y una configuración de modelo (CU-13).</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El jefe de riesgo elige dataset y configuración; el sistema crea un trabajo «queued» y registra «training_requested».</li><li>El Worker toma el trabajo de forma atómica y lo marca «running».</li><li>Hace split estratificado 60/20/20 y remuestreo solo en train, y entrena.</li><li>CU-17: elige el umbral en validación y mide en test (recall, AUC-PR, MCC…).</li><li>Guarda el artefacto, las métricas y la referencia de deriva; registra «model_trained».</li></ol></dd>
+      <dt>Alternativos</dt><dd>3a. Error de entrenamiento: el trabajo queda «failed» y se registra «training_failed» con el mensaje.</dd>
+      <dt>Postcondición</dt><dd>Nueva versión de modelo, inactiva, lista para comparar (CU-18).</dd></dl></div>
+
+    <div class="spec"><h3>CU-19 / CU-20 · Promover modelo</h3><dl>
+      <dt>Actores</dt><dd>Jefe de riesgo; Administrador (CU-20)</dd>
+      <dt>Precondición</dt><dd>Modelo entrenado con métricas de test.</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El actor solicita promover la versión.</li><li>El sistema verifica recall ≥ 0,85 y AUC-PR ≥ 0,80 (RNF-02).</li><li>Desactiva el modelo activo anterior y activa el nuevo.</li><li>Registra «model_promoted» con las métricas y el modelo anterior.</li></ol></dd>
+      <dt>Extensión CU-20</dt><dd>2a. No cumple los criterios: responde 409. Un administrador puede forzar la promoción con una justificación de al menos 10 caracteres; se registra «model_promoted_override». Si no es admin o falta el motivo: 403.</dd>
+      <dt>Postcondición</dt><dd>Un único modelo activo usado por CU-24.</dd></dl></div>
+  </div>
+</section>
+
+<section id="specs2">
+  <h2>8. Especificación de los casos de uso principales (cont.)</h2>
+  <div class="grid2">
+    <div class="spec"><h3>CU-21 · Evaluar transacción individual</h3><dl>
+      <dt>Actor</dt><dd>Analista de fraude</dd>
+      <dt>Precondición</dt><dd>Existe un modelo activo; sesión con rol en CAN_SCORE.</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El analista envía las variables de la transacción (formulario JSON).</li><li>CU-24: el sistema preprocesa y calcula la probabilidad con el modelo en memoria.</li><li>Si p ≥ umbral, CU-25 crea una alerta con su prioridad y CU-26 calcula las 5 variables SHAP más influyentes.</li><li>Registra la puntuación en la bitácora y devuelve la probabilidad, la clase, la latencia y la explicación.</li></ol></dd>
+      <dt>Alternativos</dt><dd>1a. Faltan variables del esquema del modelo: 422 con la lista. 2a. No hay modelo activo: 409.</dd>
+      <dt>Postcondición</dt><dd>Transacción, puntuación y, si corresponde, alerta pendiente.</dd></dl></div>
+
+    <div class="spec"><h3>CU-22 / CU-23 · Evaluar lote e ingerir micro-lote</h3><dl>
+      <dt>Actores</dt><dd>Analista (CSV), Sistema transaccional (API)</dd>
+      <dt>Precondición</dt><dd>Modelo activo; columnas compatibles con su esquema.</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El actor envía N transacciones.</li><li>CU-24 las puntúa en bloque y crea las alertas (CU-25), con SHAP para las de mayor prioridad (CU-26).</li><li>Si N ≥ 50, CU-27 compara el lote con la referencia de entrenamiento (PSI/KS) y guarda un informe de deriva con su recomendación.</li><li>Devuelve el resumen del lote, las alertas y el estado de deriva.</li></ol></dd>
+      <dt>Alternativos</dt><dd>1a. Si el lote trae la columna objetivo, las etiquetas se guardan para retroalimentación.</dd>
+      <dt>Postcondición</dt><dd>Lote registrado con sus métricas de latencia.</dd></dl></div>
+
+    <div class="spec"><h3>CU-30 · Resolver alerta</h3><dl>
+      <dt>Actor</dt><dd>Analista de fraude</dd>
+      <dt>Precondición</dt><dd>La alerta existe (CU-28/CU-29).</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El analista revisa la explicación SHAP y elige el estado: fraude confirmado, falso positivo o en revisión.</li><li>Escribe sus observaciones.</li><li>El sistema guarda el estado, el analista y la fecha de resolución.</li><li>Si es fraude o falso positivo, etiqueta la transacción (1/0, origen «analista»).</li><li>Registra «alert_resolved» con la probabilidad, el umbral y la explicación (CU-06).</li></ol></dd>
+      <dt>Alternativos</dt><dd>3a. «En revisión» deja la alerta abierta, sin fecha de resolución.</dd>
+      <dt>Postcondición</dt><dd>Etiqueta disponible para CU-11 (reentrenamiento).</dd></dl></div>
+
+    <div class="spec"><h3>CU-34 · Verificar integridad de la bitácora</h3><dl>
+      <dt>Actor</dt><dd>Auditor (o Jefe de riesgo / Administrador)</dd>
+      <dt>Precondición</dt><dd>Sesión con rol en CAN_AUDIT.</dd>
+      <dt>Flujo principal</dt><dd><ol><li>El auditor solicita la verificación.</li><li>El sistema recalcula el hash de cada registro encadenado con el anterior.</li><li>Informa que la cadena es válida y el número de registros.</li></ol></dd>
+      <dt>Alternativos</dt><dd>2a. Un hash no coincide: informa la cadena como rota e indica el registro (<code>broken_at</code>).</dd>
+      <dt>Postcondición</dt><dd>Evidencia de que la bitácora no fue alterada. Los triggers de SQLite impiden UPDATE y DELETE.</dd></dl></div>
+  </div>
+</section>
+
+<section id="traza">
+  <h2>9. Trazabilidad casos de uso ↔ requisitos</h2>
+  <table>
+    <tr><th>Requisito</th><th>Descripción</th><th>Casos de uso</th></tr>
+    <tr><td class="id">RF-01</td><td>Ingesta por lote y en línea</td><td>CU-07, 08, 09, 10, 12, 21, 22, 23</td></tr>
+    <tr><td class="id">RF-02</td><td>Preparación de datos</td><td>CU-08, 24</td></tr>
+    <tr><td class="id">RF-03</td><td>Puntuación</td><td>CU-21, 22, 24</td></tr>
+    <tr><td class="id">RF-04</td><td>Alertas priorizadas</td><td>CU-25, 28</td></tr>
+    <tr><td class="id">RF-05</td><td>Explicación (SHAP)</td><td>CU-26, 29</td></tr>
+    <tr><td class="id">RF-06</td><td>Tablero del analista</td><td>CU-28, 29, 30</td></tr>
+    <tr><td class="id">RF-07</td><td>Bitácora inmutable</td><td>CU-06, 20, 33, 34</td></tr>
+    <tr><td class="id">RF-08</td><td>Usuarios, roles y 2FA</td><td>CU-01, 02, 03, 04, 05</td></tr>
+    <tr><td class="id">RF-09</td><td>Indicadores</td><td>CU-18, 31</td></tr>
+    <tr><td class="id">RF-10</td><td>Reentrenamiento controlado</td><td>CU-11, 15, 19, 20, 30</td></tr>
+    <tr><td class="id">OE2</td><td>Detección de deriva</td><td>CU-27, 32</td></tr>
+    <tr><td class="id">OE3</td><td>Comparación de modelos</td><td>CU-13, 14, 17, 18</td></tr>
+  </table>
+  <div class="legend">
+    <span><b>Notación UML 2.5:</b> elipse = caso de uso · monigote = actor · rectángulo = límite del sistema</span>
+    <span style="color:var(--acc)"><b style="color:var(--acc)">«include»</b> = el caso base siempre ejecuta el incluido (flecha hacia el incluido)</span>
+    <span style="color:var(--ext)"><b style="color:var(--ext)">«extend»</b> = comportamiento opcional bajo [condición] (flecha hacia el caso base)</span>
+    <span><b>Triángulo hueco</b> = generalización (el hijo hereda)</span>
+  </div>
+</section>
+
+</div>
+<script src="casos_uso.js"></script>
+<script>renderCasosUso(); window.__done = true;</script>
+</body>
+</html>

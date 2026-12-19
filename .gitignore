@@ -20,3 +20,4 @@ docs/manual_usuario.py
 docs/manual_tecnico.py
 docs/guia_evaluar_transaccion.py
 docs/pdfkit.py
+docs/diagramas_fuentes/gen_diagramas.py
