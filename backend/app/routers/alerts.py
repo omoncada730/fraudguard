@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
@@ -39,7 +39,7 @@ def alert_out(a: Alert, full: bool = False, s: Session | None = None, actor: str
 
 @router.get("")
 def list_alerts(status: str | None = None, level: str | None = None, min_prob: float = 0.0, batch_id: int | None = None,
-                limit: int = 50, offset: int = 0, _: User = Depends(get_current_user), s: Session = Depends(get_session)):
+                limit: int = Query(50, ge=1), offset: int = Query(0, ge=0), _: User = Depends(get_current_user), s: Session = Depends(get_session)):
     q = (s.query(Alert).join(Score).join(Transaction)
          .options(joinedload(Alert.score).joinedload(Score.transaction)))
     if status:

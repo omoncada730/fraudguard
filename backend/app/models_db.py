@@ -25,6 +25,8 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(30), default="analista")
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Secreto nuevo en espera de confirmación cuando se reconfigura un segundo factor ya activo (QA-02)
+    totp_pending: Mapped[str | None] = mapped_column(String(64), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 

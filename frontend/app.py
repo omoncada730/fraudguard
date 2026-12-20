@@ -113,7 +113,7 @@ def account():
     setup = None
     if request.method == "POST":
         if request.form.get("action") == "setup":
-            setup = api.post("/auth/totp/setup")
+            setup = api.post("/auth/totp/setup", params={"code": request.form.get("current_code") or None})
         else:
             api.post("/auth/totp/enable", params={"code": request.form["code"]})
             session["user"] = api.get("/auth/me")

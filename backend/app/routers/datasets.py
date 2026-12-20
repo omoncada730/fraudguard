@@ -7,7 +7,7 @@ import uuid
 from pathlib import Path
 
 import pandas as pd
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from sqlalchemy.orm import Session
 
 from fraudcore.schema import profile, validate_training_frame
@@ -79,7 +79,7 @@ def get_dataset(dataset_id: int, _: User = Depends(get_current_user), s: Session
 
 
 @router.get("/{dataset_id}/sample")
-def dataset_sample(dataset_id: int, n: int = 5, fraud_only: bool = False,
+def dataset_sample(dataset_id: int, n: int = Query(5, ge=1, le=1000), fraud_only: bool = False,
                    _: User = Depends(get_current_user), s: Session = Depends(get_session)):
     """Filas de ejemplo (sin etiqueta) para probar la API de puntuación desde el front."""
     d = s.get(Dataset, dataset_id)

@@ -36,7 +36,12 @@ AUDIT_TRIGGERS = [
        BEGIN SELECT RAISE(ABORT, 'audit_log es inmutable (RF-07)'); END;""",
     """CREATE TRIGGER IF NOT EXISTS scores_no_update BEFORE UPDATE ON scores
        BEGIN SELECT RAISE(ABORT, 'las puntuaciones registradas son inmutables (RF-07)'); END;""",
+    """CREATE TRIGGER IF NOT EXISTS scores_no_delete BEFORE DELETE ON scores
+       BEGIN SELECT RAISE(ABORT, 'las puntuaciones registradas son inmutables (RF-07)'); END;""",
 ]
+
+# Columnas agregadas después de la primera versión del esquema: (tabla, columna, DDL)
+ADDED_COLUMNS = [("users", "totp_pending", "VARCHAR(64)")]
 
 
 def init_db() -> None:
@@ -46,6 +51,9 @@ def init_db() -> None:
     Base.metadata.create_all(engine)
     if is_sqlite:
         with engine.begin() as conn:
+            for table, col, ddl in ADDED_COLUMNS:
+                if col not in {r[1] for r in conn.execute(text(f"PRAGMA table_info({table})"))}:
+                    conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {col} {ddl}"))
             for ddl in AUDIT_TRIGGERS:
                 conn.execute(text(ddl))
     with SessionLocal() as s:

@@ -53,7 +53,11 @@ def get_current_user(cred: HTTPAuthorizationCredentials | None = Depends(bearer)
         data = jwt.decode(cred.credentials, settings.SECRET_KEY, algorithms=["HS256"])
     except jwt.PyJWTError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token inválido o expirado")
-    user = s.get(User, int(data["sub"]))
+    try:
+        uid = int(data["sub"])
+    except (KeyError, TypeError, ValueError):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token inválido o expirado")
+    user = s.get(User, uid)
     if not user or not user.active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Usuario inactivo")
     return user

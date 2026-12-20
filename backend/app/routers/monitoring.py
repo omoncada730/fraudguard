@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import numpy as np
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -79,7 +79,7 @@ def get_drift(report_id: int, _: User = Depends(get_current_user), s: Session = 
 
 
 @router.get("/audit")
-def audit(limit: int = 100, offset: int = 0, action: str | None = None,
+def audit(limit: int = Query(100, ge=1), offset: int = Query(0, ge=0), action: str | None = None,
           _: User = Depends(require_roles(*CAN_AUDIT)), s: Session = Depends(get_session)):
     q = s.query(AuditLog)
     if action:

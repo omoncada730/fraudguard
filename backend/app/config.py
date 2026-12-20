@@ -34,6 +34,9 @@ class Settings:
     PROMOTE_MIN_AUC_PR = float(os.getenv("FG_PROMOTE_MIN_AUC_PR", "0.80"))
     MAX_BATCH_EXPLANATIONS = int(os.getenv("FG_MAX_BATCH_EXPLANATIONS", "500"))
     WORKER_POLL_SECONDS = float(os.getenv("FG_WORKER_POLL_SECONDS", "2"))
+    # Bloqueo temporal del ingreso tras intentos fallidos (RNF-04)
+    LOGIN_MAX_ATTEMPTS = int(os.getenv("FG_LOGIN_MAX_ATTEMPTS", "5"))
+    LOGIN_LOCK_MINUTES = float(os.getenv("FG_LOGIN_LOCK_MINUTES", "15"))
 
 
 settings = Settings()

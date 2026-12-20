@@ -54,6 +54,13 @@ def validate_scoring_frame(df: pd.DataFrame, features: list[str]) -> list[str]:
     bad = [f for f in features if not pd.api.types.is_numeric_dtype(df[f])]
     if bad:
         return [f"Columnas no numéricas: {', '.join(bad[:15])}"]
+    # Los modelos trabajan en float32: valores infinitos o mayores a ~3,4e38 no son representables (QA-06).
+    import numpy as np
+    vals = df[features].astype("float64").to_numpy()
+    out = np.isinf(vals) | (np.abs(np.nan_to_num(vals)) > np.finfo(np.float32).max)
+    if out.any():
+        cols = [features[j] for j in sorted(set(np.where(out)[1]))]
+        return [f"Valores infinitos o fuera de rango en: {', '.join(cols[:15])}"]
     return []
 
 

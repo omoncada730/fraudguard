@@ -27,7 +27,9 @@
       <script>new QRCode(document.getElementById("qr"), {text: {{ setup.otpauth_uri|tojson }}, width: 160, height: 160});</script>
     {% else %}
       <p class="text-body-secondary">Active un segundo factor TOTP; se pedirá en cada ingreso.</p>
-      <form method="post"><input type="hidden" name="action" value="setup"><button class="btn btn-primary"><i class="bi bi-qr-code"></i> {{ 'Reconfigurar' if me.totp_enabled else 'Configurar' }} segundo factor</button></form>
+      <form method="post" class="d-flex gap-2"><input type="hidden" name="action" value="setup">
+        {% if me.totp_enabled %}<input class="form-control" name="current_code" placeholder="Código actual" maxlength="6" required inputmode="numeric" style="max-width:160px">{% endif %}
+        <button class="btn btn-primary"><i class="bi bi-qr-code"></i> {{ 'Reconfigurar' if me.totp_enabled else 'Configurar' }} segundo factor</button></form>
     {% endif %}
   </div></div>
 </div>

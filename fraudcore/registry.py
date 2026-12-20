@@ -6,6 +6,7 @@ con registrar una entrada y una función constructora.
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Callable
 
 import numpy as np
@@ -144,10 +145,14 @@ def coerce_params(algorithm: str, params: dict | None) -> dict:
         v = params.get(name, p["default"])
         if v in (None, ""):
             v = p["default"]
-        if p["type"] == "int":
-            v = int(float(v))
-        elif p["type"] == "float":
-            v = float(v)
+        if p["type"] in ("int", "float"):
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                raise ValueError(f"{name} debe ser numérico: {v!r}")
+            if not math.isfinite(f):
+                raise ValueError(f"{name} debe ser un número finito")
+            v = int(f) if p["type"] == "int" else f
         elif p["type"] == "choice":
             v = str(v)
             if v not in p["choices"]:
